@@ -179,6 +179,63 @@ VARIANTS = {
                             "PFD ($3.4bn) ranking #1; central model uses IBISWorld-based $4.15bn"),
         },
     },
+    "buying-groups-overstated": {
+        "title": "IFDA buying-group member sales are overstated / shrinking",
+        "narrative": (
+            "The $5.5bn IFDA member-turnover figure is self-reported and dates from 2020; the central model "
+            "escalates it blind to $7.0bn. Meanwhile Metcash/Superior has been acquiring independent "
+            "distributors — some of them group members — so the networks may have shrunk, and overlap with "
+            "the fresh-specialist estimate may be larger. This variant holds member sales near the original "
+            "figure and deepens the overlap deduction."
+        ),
+        "overrides": {
+            "sup_buying_groups": (5.2, 5.8, 6.4,
+                                  "VARIANT: IFDA $5.5bn (2020) barely grown — member churn to Superior/Metcash "
+                                  "offsets food inflation; central model uses $7.0bn"),
+            "sup_overlap_adjustment": (-1.1, -0.8, -0.5,
+                                       "VARIANT: deeper overlap deduction — more specialists assumed to be "
+                                       "double-counted group members; central model uses -$0.5bn"),
+        },
+    },
+    "disintermediation": {
+        "title": "Chains and large caterers shift to direct-from-manufacturer supply",
+        "narrative": (
+            "Structural threat case: big QSR chains, contract caterers (Compass, Sodexo, ISS) and venue "
+            "groups increasingly buy direct from manufacturers/producers, cutting distributors out. "
+            "Distributor share of purchases drops 6-8 points in full service, QSR and catering. The demand "
+            "build falls toward the supply build — if true, the central demand-side conversion assumptions "
+            "are too generous."
+        ),
+        "overrides": {
+            "dist_share_full_service": (0.58, 0.66, 0.73,
+                                        "VARIANT: -6pts — more direct/markets/cash & carry purchasing; "
+                                        "central model uses 72% base"),
+            "dist_share_qsr": (0.68, 0.74, 0.80,
+                               "VARIANT: -8pts — chains contract more volume direct to manufacturers; "
+                               "central model uses 82% base"),
+            "dist_share_catering": (0.52, 0.60, 0.68,
+                                    "VARIANT: -8pts — large caterers expand direct procurement; "
+                                    "central model uses 68% base"),
+        },
+    },
+    "long-tail-larger": {
+        "title": "The fragmented long tail is bigger than estimated",
+        "narrative": (
+            "The demand build sits ~$1.6bn above the supply build in the central case. This variant tests "
+            "the explanation that the unattributed tail — especially Asian/ethnic foodservice wholesalers "
+            "supplying independent restaurants (nearly invisible in public data) and fresh specialists — is "
+            "larger than estimated. If the builds converge near the demand figure, the central midpoint is "
+            "conservative."
+        ),
+        "overrides": {
+            "sup_unaligned_independents": (2.2, 2.8, 3.4,
+                                           "VARIANT: ethnic/independent wholesale channel materially larger; "
+                                           "central model uses $1.9bn base"),
+            "sup_fresh_specialists": (3.6, 4.2, 4.9,
+                                      "VARIANT: produce/meat/seafood specialist tail larger; "
+                                      "central model uses $3.65bn base"),
+        },
+    },
 }
 
 
