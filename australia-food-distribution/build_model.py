@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+"""
+Australia Food (Foodservice) Distribution Market Model — ex-alcohol
+===================================================================
+
+Estimates the size of the Australian foodservice DISTRIBUTION market
+(wholesale revenue of distributors such as PFD, Bidfood, Superior Food,
+Countrywide/NAFDA members, Martin Brower, etc.), excluding:
+  - alcohol sales,
+  - retail supermarkets/grocery (Coles, Woolworths, IGA retail).
+
+Includes supply to: cafes, restaurants, takeaway/QSR (incl. McDonald's),
+pubs, clubs, hotels/accommodation, petrol & convenience (food/bev only),
+catering/stadiums/events, hospitals, aged care, prisons, defence,
+schools and other government/institutional food procurement.
+
+Two headline outputs: market size INCLUDING and EXCLUDING McDonald's
+(McDonald's is served by its dedicated distributor, Martin Brower).
+
+Method
+------
+Triangulates two independent builds, all in AUD billions, FY2025 basis:
+  1. DEMAND side: channel-by-channel consumer/institutional spend
+     -> strip GST and alcohol -> apply food COGS %
+     -> apply "% purchased via distributors" (vs direct-from-manufacturer,
+        cash & carry, retail top-up).
+  2. SUPPLY side: sum of known distributor revenues + estimates for the
+     unaligned long tail, less an overlap adjustment.
+
+Running `python3 build_model.py` prints a summary and writes
+output/AU_food_distribution_market_model.xlsx — a formula-driven workbook
+(change any assumption on the Assumptions sheet and the model recalculates).
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+OUT_DIR = Path(__file__).parent / "output"
+OUT_XLSX = OUT_DIR / "AU_food_distribution_market_model.xlsx"
+
+SCENARIOS = ["low", "base", "high"]  # bear / base / bull
+SCEN_COL = {"low": "D", "base": "E", "high": "F"}  # columns on Assumptions sheet
+
+
+# ---------------------------------------------------------------------------
+# Assumptions: (code, label, unit, low, base, high, source / rationale)
+# ---------------------------------------------------------------------------
+@dataclass
+class Assumption:
+    code: str
+    label: str
+    unit: str
+    low: float
+    base: float
+    high: float
+    source: str
+    section: str
+
+    def val(self, scenario: str) -> float:
+        return getattr(self, scenario)
+
+
+ASSUMPTIONS = [
+    # --- Channel sales (AUD bn, FY2025) -----------------------------------
+    Assumption("rest_cafe_sales", "Restaurants & cafés — annual turnover (incl. GST)", "AUD bn", 40.0, 42.0, 44.0,
+               "ABS: cafés, restaurants & takeaway turnover $66.3bn FY25; restaurants+cafés share est. ~63% (IBISWorld: Restaurants ~$27bn + Cafés/coffee ~$11bn + catering-adjacent)", "Channel sales"),
+    Assumption("takeaway_sales", "Takeaway/QSR food services — annual turnover (incl. GST, incl. McDonald's)", "AUD bn", 23.0, 24.3, 26.0,
+               "ABS FY25 $66.3bn total less restaurants & cafés estimate", "Channel sales"),
+    Assumption("mcd_system_sales", "McDonald's Australia system-wide sales (incl. GST)", "AUD bn", 6.5, 7.0, 7.5,
+               "~980-1,050 restaurants (Statista 2025) x ~AUD 6.8-7m average unit volume; AU is McDonald's largest licensed/developmental international market by contribution", "Channel sales"),
+    Assumption("pubs_revenue", "Pubs, bars & nightclubs — industry revenue (ex-GST)", "AUD bn", 19.0, 20.0, 21.3,
+               "IBISWorld: $20.0bn in 2025, $21.3bn in 2026", "Channel sales"),
+    Assumption("clubs_revenue", "Licensed/social clubs — industry revenue (ex-GST)", "AUD bn", 10.5, 11.5, 12.5,
+               "IBISWorld Social Clubs industry (incl. gaming revenue; food share applied below)", "Channel sales"),
+    Assumption("hotel_fnb_food_sales", "Hotels & accommodation — food + non-alc beverage sales", "AUD bn", 3.5, 4.5, 5.5,
+               "Estimate: accommodation industry F&B departments (conference, restaurant, room service), ex-alcohol", "Channel sales"),
+    Assumption("catering_revenue", "Catering services (corporate, events, stadiums, airline, remote camps) — revenue", "AUD bn", 11.0, 12.7, 14.0,
+               "IBISWorld Catering Services: $12.7bn FY2024-25", "Channel sales"),
+    Assumption("institutional_food_spend", "Institutional self-operated food procurement (hospitals, aged care, prisons, defence, education)", "AUD bn", 2.8, 3.4, 4.2,
+               "Bottom-up est.: public/private hospitals ~$0.8bn; residential aged care ~$0.9bn (~190k beds x ~$12-14/day); corrections ~$0.15bn (~44k prisoners); defence ~$0.35bn; schools/boarding/childcare ~$1.2bn. Outsourced portions counted under Catering.", "Channel sales"),
+    Assumption("conv_food_retail_sales", "Petrol & convenience — food + non-alc beverage retail sales only (incl. GST; ex-fuel, ex-tobacco, ex-alcohol)", "AUD bn", 5.0, 6.0, 7.0,
+               "AACS: convenience merchandise sales ~$11bn ex-fuel; food/drinks ~55-60% share ex-tobacco", "Channel sales"),
+    # --- Conversion factors -------------------------------------------------
+    Assumption("gst_divisor", "GST divisor for GST-inclusive channel figures", "x", 1.1, 1.1, 1.1,
+               "10% GST; ABS turnover and system sales quoted GST-inclusive; IBISWorld revenue treated ex-GST", "Conversion factors"),
+    Assumption("rest_cafe_alcohol_share", "Alcohol share of restaurant & café sales (excluded)", "%", 0.14, 0.10, 0.08,
+               "Licensed restaurants sell wine/beer; cafés minimal. Note low/base/high ordered so 'low' scenario = larger exclusion", "Conversion factors"),
+    Assumption("pubs_food_share", "Food + non-alc beverage share of pub/bar revenue", "%", 0.27, 0.31, 0.35,
+               "Pubs earn most revenue from liquor & gaming; dining is ~25-35% and rising (gastropub trend, IBISWorld)", "Conversion factors"),
+    Assumption("clubs_food_share", "Food + non-alc beverage share of club revenue", "%", 0.26, 0.30, 0.34,
+               "Clubs: gaming is the largest revenue line; bistro/function food ~25-35%", "Conversion factors"),
+    Assumption("cogs_full_service", "Food COGS % of food sales — restaurants, cafés, hotels", "%", 0.28, 0.30, 0.33,
+               "Industry benchmark food cost 28-33% of food revenue", "Conversion factors"),
+    Assumption("cogs_qsr", "Food & packaging COGS % — takeaway/QSR (ex-McDonald's)", "%", 0.29, 0.31, 0.33,
+               "QSR food + paper typically 29-33% of sales", "Conversion factors"),
+    Assumption("mcd_food_paper_pct", "McDonald's food & paper % of system sales (= Martin Brower throughput)", "%", 0.30, 0.32, 0.34,
+               "McDonald's company-operated food & paper globally ~30-33% of sales; all volume flows via Martin Brower", "Conversion factors"),
+    Assumption("cogs_pubs_clubs", "Food COGS % of food sales — pubs & clubs", "%", 0.30, 0.32, 0.34,
+               "Pub bistro food cost benchmark", "Conversion factors"),
+    Assumption("cogs_catering", "Food COGS % of catering revenue", "%", 0.30, 0.34, 0.38,
+               "Caterers: food input share of contract revenue higher than restaurants (less front-of-house)", "Conversion factors"),
+    Assumption("conv_wholesale_pct", "Wholesale purchase cost % of convenience food/bev retail price", "%", 0.68, 0.72, 0.76,
+               "P&C food/bev retail gross margin ~24-32%", "Conversion factors"),
+    # --- % of purchases flowing via foodservice distributors ----------------
+    Assumption("dist_share_full_service", "% via distributors — restaurants & cafés", "%", 0.65, 0.72, 0.80,
+               "Remainder: direct from producers/manufacturers, markets, cash & carry, retail top-up shopping", "Distributor share of purchases"),
+    Assumption("dist_share_qsr", "% via distributors — takeaway/QSR ex-McDonald's", "%", 0.75, 0.82, 0.88,
+               "Chains route nearly all volume through contracted distributors; independents less", "Distributor share of purchases"),
+    Assumption("dist_share_pubs_clubs", "% via distributors — pubs & clubs (food only)", "%", 0.70, 0.78, 0.85,
+               "Broadline + fresh specialist coverage high in venues", "Distributor share of purchases"),
+    Assumption("dist_share_hotels", "% via distributors — hotels & accommodation", "%", 0.65, 0.72, 0.80,
+               "Group procurement contracts with broadliners common", "Distributor share of purchases"),
+    Assumption("dist_share_catering", "% via distributors — catering", "%", 0.60, 0.68, 0.75,
+               "Large caterers (Compass, Sodexo, ISS) buy part-direct from manufacturers", "Distributor share of purchases"),
+    Assumption("dist_share_institutional", "% via distributors — institutional self-operated", "%", 0.78, 0.85, 0.90,
+               "Government tenders typically awarded to distributors (state health contracts a stated PFD/Bidfood strength)", "Distributor share of purchases"),
+    Assumption("dist_share_convenience", "% via distributors/wholesalers — petrol & convenience food/bev", "%", 0.78, 0.85, 0.92,
+               "The Distributors, Metcash C&I/Campbells, PFD/Bidfood service this channel; some direct-store-delivery by manufacturers (drinks, bread, dairy)", "Distributor share of purchases"),
+    # --- Supply side: distributor revenues (AUD bn) --------------------------
+    Assumption("sup_bidfood", "Bidfood Australia revenue", "AUD bn", 3.7, 3.9, 4.1,
+               "IBISWorld company profile: ~$3.9bn total revenue 2025 (Bid Corp subsidiary)", "Supply side — distributor revenue"),
+    Assumption("sup_pfd", "PFD Food Services revenue (Woolworths-controlled since 2021, still foodservice-only)", "AUD bn", 2.8, 3.0, 3.2,
+               "IBISWorld company profile: ~$3.0bn total revenue 2025", "Supply side — distributor revenue"),
+    Assumption("sup_superior", "Superior Food Group (Metcash) revenue", "AUD bn", 1.35, 1.45, 1.55,
+               "$1.3bn LTM Oct-2023 at acquisition (ASX announcement); grown since; 'Australia's third-largest foodservice distributor'", "Supply side — distributor revenue"),
+    Assumption("sup_buying_groups", "Countrywide + NAFDA + The Distributors — member distributor combined sales", "AUD bn", 6.0, 6.7, 7.4,
+               "IFDA: members of the three groups purchase & on-sell ~$5.5bn (2020), escalated ~4%/yr to FY25. Note: group entities themselves report only ~$0.3bn (Countrywide) as they book rebates/charges, not member turnover", "Supply side — distributor revenue"),
+    Assumption("sup_other_qsr_logistics", "Other dedicated QSR contract distribution (KFC/Yum, Hungry Jack's, Subway et al. volume not via broadliners above)", "AUD bn", 0.9, 1.2, 1.5,
+               "Estimate from other-QSR demand channel less share already inside PFD/Bidfood", "Supply side — distributor revenue"),
+    Assumption("sup_conv_wholesale", "Convenience-channel wholesale not in buying groups (Metcash Campbells/C&I food-bev share etc.)", "AUD bn", 0.8, 1.0, 1.2,
+               "Metcash Food ex-supermarkets convenience wholesale, food & non-alc share, est.", "Supply side — distributor revenue"),
+    Assumption("sup_fresh_specialists", "Non-aligned fresh specialists (produce, meat, seafood, dairy, bakery distributors)", "AUD bn", 3.0, 3.5, 4.2,
+               "Long tail: Simon George & Sons, produce co-ops, meat/seafood wholesalers supplying foodservice outside buying groups", "Supply side — distributor revenue"),
+    Assumption("sup_unaligned_independents", "Unaligned independent & ethnic foodservice wholesalers", "AUD bn", 1.2, 1.8, 2.4,
+               "Asian/Mediterranean restaurant supply chains largely outside IFDA groups; cash & carry hybrid operators", "Supply side — distributor revenue"),
+    Assumption("sup_overlap_adjustment", "Overlap adjustment (specialists that are also buying-group members, double-count risk)", "AUD bn", -0.8, -0.5, -0.3,
+               "Some fresh specialists/independents are Countrywide or NAFDA members; negative = deduction", "Supply side — distributor revenue"),
+]
+
+ASSUMPTION_ROW = {}  # code -> Assumptions sheet row (filled when writing)
+
+
+# ---------------------------------------------------------------------------
+# Demand-side channel definitions
+# Each channel: label, note, python fn(get), excel formula fn(col)
+# get(code) returns the scenario value; A(code, col) returns "Assumptions!$D$n"
+# ---------------------------------------------------------------------------
+def A(code: str, col: str) -> str:
+    return f"Assumptions!${col}${ASSUMPTION_ROW[code]}"
+
+
+CHANNELS = [
+    ("Restaurants & cafés",
+     "Turnover ex-GST, ex-alcohol x COGS x % via distributors",
+     lambda g: g("rest_cafe_sales") / g("gst_divisor") * (1 - g("rest_cafe_alcohol_share")) * g("cogs_full_service") * g("dist_share_full_service"),
+     lambda c: f"={A('rest_cafe_sales',c)}/{A('gst_divisor',c)}*(1-{A('rest_cafe_alcohol_share',c)})*{A('cogs_full_service',c)}*{A('dist_share_full_service',c)}"),
+    ("Takeaway & QSR (ex-McDonald's)",
+     "(Takeaway turnover - McDonald's) ex-GST x food & packaging COGS x % via distributors",
+     lambda g: (g("takeaway_sales") - g("mcd_system_sales")) / g("gst_divisor") * g("cogs_qsr") * g("dist_share_qsr"),
+     lambda c: f"=({A('takeaway_sales',c)}-{A('mcd_system_sales',c)})/{A('gst_divisor',c)}*{A('cogs_qsr',c)}*{A('dist_share_qsr',c)}"),
+    ("McDonald's (via Martin Brower)",
+     "System sales ex-GST x food & paper %; 100% via dedicated distributor",
+     lambda g: g("mcd_system_sales") / g("gst_divisor") * g("mcd_food_paper_pct"),
+     lambda c: f"={A('mcd_system_sales',c)}/{A('gst_divisor',c)}*{A('mcd_food_paper_pct',c)}"),
+    ("Pubs & bars (food + non-alc bev)",
+     "Industry revenue x food share x COGS x % via distributors",
+     lambda g: g("pubs_revenue") * g("pubs_food_share") * g("cogs_pubs_clubs") * g("dist_share_pubs_clubs"),
+     lambda c: f"={A('pubs_revenue',c)}*{A('pubs_food_share',c)}*{A('cogs_pubs_clubs',c)}*{A('dist_share_pubs_clubs',c)}"),
+    ("Licensed & sporting clubs (food + non-alc bev)",
+     "Industry revenue x food share x COGS x % via distributors",
+     lambda g: g("clubs_revenue") * g("clubs_food_share") * g("cogs_pubs_clubs") * g("dist_share_pubs_clubs"),
+     lambda c: f"={A('clubs_revenue',c)}*{A('clubs_food_share',c)}*{A('cogs_pubs_clubs',c)}*{A('dist_share_pubs_clubs',c)}"),
+    ("Hotels & accommodation F&B",
+     "Food sales x COGS x % via distributors",
+     lambda g: g("hotel_fnb_food_sales") * g("cogs_full_service") * g("dist_share_hotels"),
+     lambda c: f"={A('hotel_fnb_food_sales',c)}*{A('cogs_full_service',c)}*{A('dist_share_hotels',c)}"),
+    ("Catering, stadiums, events, airline, remote camps",
+     "Catering revenue x food COGS x % via distributors",
+     lambda g: g("catering_revenue") * g("cogs_catering") * g("dist_share_catering"),
+     lambda c: f"={A('catering_revenue',c)}*{A('cogs_catering',c)}*{A('dist_share_catering',c)}"),
+    ("Institutional self-operated (hospitals, aged care, prisons, defence, education, other gov't)",
+     "Food procurement spend x % via distributors (spend already at wholesale prices)",
+     lambda g: g("institutional_food_spend") * g("dist_share_institutional"),
+     lambda c: f"={A('institutional_food_spend',c)}*{A('dist_share_institutional',c)}"),
+    ("Petrol & convenience (food + non-alc bev only)",
+     "Retail sales ex-GST x wholesale cost % x % via distributors/wholesalers",
+     lambda g: g("conv_food_retail_sales") / g("gst_divisor") * g("conv_wholesale_pct") * g("dist_share_convenience"),
+     lambda c: f"={A('conv_food_retail_sales',c)}/{A('gst_divisor',c)}*{A('conv_wholesale_pct',c)}*{A('dist_share_convenience',c)}"),
+]
+MCD_CHANNEL_IDX = 2  # index of the McDonald's row in CHANNELS
+
+SUPPLY_ROWS = [  # (assumption code or None for Martin Brower link, label)
+    ("sup_bidfood", "Bidfood Australia"),
+    ("sup_pfd", "PFD Food Services"),
+    ("sup_superior", "Superior Food Group (Metcash)"),
+    ("sup_buying_groups", "Countrywide + NAFDA + The Distributors (member sales)"),
+    (None, "Martin Brower Australia (McDonald's dedicated — linked to demand build)"),
+    ("sup_other_qsr_logistics", "Other dedicated QSR contract distribution"),
+    ("sup_conv_wholesale", "Convenience wholesale outside buying groups (Metcash C&I etc.)"),
+    ("sup_fresh_specialists", "Non-aligned fresh specialists (produce/meat/seafood/dairy)"),
+    ("sup_unaligned_independents", "Unaligned independent & ethnic wholesalers"),
+    ("sup_overlap_adjustment", "Less: overlap adjustment"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Python-side computation (mirrors the Excel formulas)
+# ---------------------------------------------------------------------------
+def getter(scenario: str, overrides: dict | None = None):
+    lookup = {a.code: a.val(scenario) for a in ASSUMPTIONS}
+    if overrides:
+        lookup.update(overrides)
+    return lambda code: lookup[code]
+
+
+def demand_channels(scenario: str, overrides: dict | None = None) -> list[float]:
+    g = getter(scenario, overrides)
+    return [fn(g) for _, _, fn, _ in CHANNELS]
+
+
+def demand_total(scenario: str, include_mcd: bool = True, overrides: dict | None = None) -> float:
+    vals = demand_channels(scenario, overrides)
+    if not include_mcd:
+        vals[MCD_CHANNEL_IDX] = 0.0
+    return sum(vals)
+
+
+def supply_total(scenario: str, include_mcd: bool = True, overrides: dict | None = None) -> float:
+    g = getter(scenario, overrides)
+    total = sum(g(code) for code, _ in SUPPLY_ROWS if code is not None)
+    if include_mcd:
+        total += CHANNELS[MCD_CHANNEL_IDX][2](g)  # Martin Brower = McD demand value
+    return total
+
+
+# ---------------------------------------------------------------------------
+# Excel workbook
+# ---------------------------------------------------------------------------
+H_FILL = PatternFill("solid", fgColor="1F3864")
+H_FONT = Font(color="FFFFFF", bold=True)
+SEC_FILL = PatternFill("solid", fgColor="D6E4F0")
+SEC_FONT = Font(bold=True)
+TOT_FILL = PatternFill("solid", fgColor="FFF2CC")
+TOT_FONT = Font(bold=True)
+THIN = Side(style="thin", color="BFBFBF")
+BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+NUM = "0.00"
+PCT = "0.0%"
+
+
+def style_header(ws, row, cols):
+    for col in cols:
+        cell = ws[f"{col}{row}"]
+        cell.fill = H_FILL
+        cell.font = H_FONT
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+
+def write_readme(wb):
+    ws = wb.active
+    ws.title = "Read Me"
+    ws.column_dimensions["A"].width = 118
+    lines = [
+        ("Australia Food Distribution Market Model — ex-alcohol, ex-supermarket retail (FY2025, AUD billions)", True),
+        ("", False),
+        ("WHAT THIS SIZES: the wholesale revenue pool of foodservice distributors — companies like Bidfood, PFD,", False),
+        ("Superior Food (Metcash), Countrywide & NAFDA member distributors, The Distributors, and Martin Brower —", False),
+        ("supplying cafés, restaurants, takeaway/QSR (incl. McDonald's), pubs, clubs, hotels, petrol & convenience", False),
+        ("(food/bev only), catering, stadiums, hospitals, aged care, prisons, defence, schools and government.", False),
+        ("Excludes: alcohol distribution, supermarket/grocery retail supply, and fuel/tobacco in the P&C channel.", False),
+        ("", False),
+        ("METHOD: two independent builds, triangulated.", False),
+        ("  1. Demand side (sheet 'Demand Build'): channel spend -> strip GST & alcohol -> food COGS % -> % via distributors.", False),
+        ("  2. Supply side (sheet 'Supply Build'): sum of distributor revenues + long-tail estimates - overlap.", False),
+        ("The 'Summary' sheet shows both, including and excluding McDonald's (McDonald's volume = Martin Brower).", False),
+        ("", False),
+        ("HOW TO USE: change any Low/Base/High value on the 'Assumptions' sheet — every calculation sheet is", False),
+        ("formula-linked and recalculates. Low/High columns are coherent bear/bull scenarios (all assumptions moved", False),
+        ("together), so treat them as bounds, not a confidence interval.", False),
+        ("", False),
+        ("KEY SOURCES: ABS cafés/restaurants/takeaway turnover FY25 ($66.3bn, 89k businesses); IBISWorld company", False),
+        ("profiles (Bidfood ~$3.9bn, PFD ~$3.0bn, 2025) and industry reports (Pubs $20.0bn 2025, Catering $12.7bn);", False),
+        ("Metcash ASX announcement Feb-2024 (Superior Food $1.3bn LTM revenue, 'third-largest'); IFDA (Countrywide +", False),
+        ("NAFDA + The Distributors members on-sell ~$5.5bn, 2020); Statista (McDonald's AU ~980+ restaurants).", False),
+        ("See README.md in the repository for full source list and links.", False),
+        ("", False),
+        ("This is an estimate model: single-point 'right answers' do not exist publicly for this market; the value is", False),
+        ("in the transparent assumption set. Generated by build_model.py — regenerate with: python3 build_model.py", False),
+    ]
+    for i, (text, bold) in enumerate(lines, start=1):
+        ws[f"A{i}"] = text
+        if bold:
+            ws[f"A{i}"].font = Font(bold=True, size=13)
+
+
+def write_assumptions(wb):
+    ws = wb.create_sheet("Assumptions")
+    widths = {"A": 26, "B": 72, "C": 9, "D": 9, "E": 9, "F": 9, "G": 95}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws.append(["Code", "Assumption", "Unit", "Low (bear)", "Base", "High (bull)", "Source / rationale"])
+    style_header(ws, 1, "ABCDEFG")
+    row = 2
+    section = None
+    for a in ASSUMPTIONS:
+        if a.section != section:
+            section = a.section
+            ws[f"A{row}"] = section
+            for col in "ABCDEFG":
+                ws[f"{col}{row}"].fill = SEC_FILL
+            ws[f"A{row}"].font = SEC_FONT
+            row += 1
+        ws[f"A{row}"] = a.code
+        ws[f"B{row}"] = a.label
+        ws[f"C{row}"] = a.unit
+        for col, scen in (("D", "low"), ("E", "base"), ("F", "high")):
+            c = ws[f"{col}{row}"]
+            c.value = a.val(scen)
+            c.number_format = PCT if a.unit == "%" else NUM
+            c.border = BORDER
+        ws[f"G{row}"] = a.source
+        ws[f"B{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        ws[f"G{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        ASSUMPTION_ROW[a.code] = row
+        row += 1
+    ws.freeze_panes = "A2"
+
+
+def write_demand(wb):
+    ws = wb.create_sheet("Demand Build")
+    widths = {"A": 58, "B": 78, "C": 12, "D": 12, "E": 12}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws.append(["Channel", "Calculation", "Low (bear)", "Base", "High (bull)"])
+    style_header(ws, 1, "ABCDE")
+    row = 2
+    for label, note, _, xfn in CHANNELS:
+        ws[f"A{row}"] = label
+        ws[f"B{row}"] = note
+        for col, scen in (("C", "low"), ("D", "base"), ("E", "high")):
+            c = ws[f"{col}{row}"]
+            c.value = xfn(SCEN_COL[scen])
+            c.number_format = NUM
+            c.border = BORDER
+        ws[f"A{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        ws[f"B{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        row += 1
+    first, last = 2, row - 1
+    mcd_row = first + MCD_CHANNEL_IDX
+    for label, formula in [
+        ("TOTAL demand-side — INCLUDING McDonald's", "=SUM({c}{f}:{c}{l})"),
+        ("TOTAL demand-side — EXCLUDING McDonald's", "=SUM({c}{f}:{c}{l})-{c}{m}"),
+    ]:
+        ws[f"A{row}"] = label
+        for col in "CDE":
+            c = ws[f"{col}{row}"]
+            c.value = formula.format(c=col, f=first, l=last, m=mcd_row)
+            c.number_format = NUM
+            c.fill = TOT_FILL
+            c.font = TOT_FONT
+        ws[f"A{row}"].font = TOT_FONT
+        ws[f"A{row}"].fill = TOT_FILL
+        row += 1
+    ws[f"A{row + 1}"] = "All figures AUD billions, FY2025 basis. Distributor revenue = venues' purchase cost of food & non-alcoholic beverages bought through distributors."
+    return {"mcd_row": mcd_row, "total_incl_row": last + 1, "total_excl_row": last + 2}
+
+
+def write_supply(wb, demand_refs):
+    ws = wb.create_sheet("Supply Build")
+    widths = {"A": 62, "B": 12, "C": 12, "D": 12, "E": 90}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws.append(["Distributor / segment", "Low (bear)", "Base", "High (bull)", "Source / note"])
+    style_header(ws, 1, "ABCDE")
+    row = 2
+    mcd_row = demand_refs["mcd_row"]
+    mb_row = None
+    for code, label in SUPPLY_ROWS:
+        ws[f"A{row}"] = label
+        if code is None:  # Martin Brower — linked to McDonald's demand value
+            mb_row = row
+            for col, dcol in (("B", "C"), ("C", "D"), ("D", "E")):
+                c = ws[f"{col}{row}"]
+                c.value = f"='Demand Build'!{dcol}{mcd_row}"
+                c.number_format = NUM
+                c.border = BORDER
+            ws[f"E{row}"] = "= McDonald's system sales ex-GST x food & paper % (Demand Build row); Martin Brower is McDonald's sole AU distributor"
+        else:
+            a = next(x for x in ASSUMPTIONS if x.code == code)
+            for col, scen in (("B", "low"), ("C", "base"), ("D", "high")):
+                c = ws[f"{col}{row}"]
+                c.value = f"={A(code, SCEN_COL[scen])}"
+                c.number_format = NUM
+                c.border = BORDER
+            ws[f"E{row}"] = a.source
+        ws[f"A{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        ws[f"E{row}"].alignment = Alignment(wrap_text=True, vertical="top")
+        row += 1
+    first, last = 2, row - 1
+    for label, formula in [
+        ("TOTAL supply-side — INCLUDING McDonald's", "=SUM({c}{f}:{c}{l})"),
+        ("TOTAL supply-side — EXCLUDING McDonald's", "=SUM({c}{f}:{c}{l})-{c}{m}"),
+    ]:
+        ws[f"A{row}"] = label
+        for col in "BCD":
+            c = ws[f"{col}{row}"]
+            c.value = formula.format(c=col, f=first, l=last, m=mb_row)
+            c.number_format = NUM
+            c.fill = TOT_FILL
+            c.font = TOT_FONT
+        ws[f"A{row}"].font = TOT_FONT
+        ws[f"A{row}"].fill = TOT_FILL
+        row += 1
+    return {"total_incl_row": last + 1, "total_excl_row": last + 2}
+
+
+def write_summary(wb, d, s):
+    ws = wb.create_sheet("Summary", 1)  # right after Read Me
+    widths = {"A": 66, "B": 13, "C": 13, "D": 13}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws["A1"] = "Australian foodservice distribution market, ex-alcohol (AUD bn, FY2025)"
+    ws["A1"].font = Font(bold=True, size=13)
+    ws.append([])
+    ws.append(["", "Low (bear)", "Base", "High (bull)"])
+    style_header(ws, 3, "ABCD")
+    rows = [
+        ("Demand-side build — incl. McDonald's", "='Demand Build'!{c}%d" % d["total_incl_row"], "CDE"),
+        ("Supply-side build — incl. McDonald's", "='Supply Build'!{c}%d" % s["total_incl_row"], "BCD"),
+        ("MARKET SIZE (midpoint of builds) — INCLUDING McDonald's", None, None),
+        ("Demand-side build — excl. McDonald's", "='Demand Build'!{c}%d" % d["total_excl_row"], "CDE"),
+        ("Supply-side build — excl. McDonald's", "='Supply Build'!{c}%d" % s["total_excl_row"], "BCD"),
+        ("MARKET SIZE (midpoint of builds) — EXCLUDING McDonald's", None, None),
+        ("Memo: McDonald's carve-out (Martin Brower throughput)", "='Demand Build'!{c}%d" % d["mcd_row"], "CDE"),
+    ]
+    r = 4
+    for label, template, srccols in rows:
+        ws[f"A{r}"] = label
+        if template is None:  # midpoint = average of the two rows above
+            for col in "BCD":
+                c = ws[f"{col}{r}"]
+                c.value = f"=AVERAGE({col}{r-2}:{col}{r-1})"
+                c.number_format = NUM
+                c.fill = TOT_FILL
+                c.font = TOT_FONT
+            ws[f"A{r}"].font = TOT_FONT
+            ws[f"A{r}"].fill = TOT_FILL
+        else:
+            for col, src in zip("BCD", srccols):
+                c = ws[f"{col}{r}"]
+                c.value = template.format(c=src)
+                c.number_format = NUM
+                c.border = BORDER
+        ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+        r += 1
+    ws[f"A{r+1}"] = ("Read as a range: the demand and supply builds bracket the answer; the midpoint is the headline. "
+                     "'Low/High' move every assumption together (coherent bear/bull cases).")
+    ws[f"A{r+1}"].alignment = Alignment(wrap_text=True)
+    return {"summary_rows": (4, r - 1)}
+
+
+def write_sensitivity(wb):
+    """One-way sensitivity: swing each assumption low/high, others at base.
+    Static values (computed in Python), on the base-case incl-McD demand build."""
+    ws = wb.create_sheet("Sensitivity")
+    widths = {"A": 72, "B": 14, "C": 14, "D": 14, "E": 14}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws["A1"] = "One-way sensitivity — demand-side total incl. McDonald's (AUD bn), all other assumptions at base"
+    ws["A1"].font = Font(bold=True)
+    ws.append([])
+    ws.append(["Assumption", "At low", "At high", "Total swing", "Base total = %.1f" % demand_total("base")])
+    style_header(ws, 3, "ABCD")
+    base = demand_total("base")
+    results = []
+    for a in ASSUMPTIONS:
+        if a.code.startswith("sup_") or a.low == a.high:
+            continue
+        lo = demand_total("base", overrides={a.code: a.low})
+        hi = demand_total("base", overrides={a.code: a.high})
+        results.append((a.label, lo, hi, abs(hi - lo)))
+    results.sort(key=lambda x: -x[3])
+    r = 4
+    for label, lo, hi, swing in results:
+        ws[f"A{r}"] = label
+        for col, v in (("B", lo), ("C", hi), ("D", swing)):
+            c = ws[f"{col}{r}"]
+            c.value = round(v, 2)
+            c.number_format = NUM
+            c.border = BORDER
+        ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+        r += 1
+    ws[f"A{r+1}"] = "Static table (regenerate via build_model.py). Base total: %.2f AUD bn." % base
+
+
+def build_workbook() -> None:
+    wb = Workbook()
+    write_readme(wb)
+    write_assumptions(wb)          # fills ASSUMPTION_ROW (needed by formulas)
+    d = write_demand(wb)
+    s = write_supply(wb, d)
+    write_summary(wb, d, s)
+    write_sensitivity(wb)
+    OUT_DIR.mkdir(exist_ok=True)
+    wb.save(OUT_XLSX)
+
+
+def print_summary() -> None:
+    print("Australian foodservice distribution market, ex-alcohol (AUD bn, FY2025)")
+    print("=" * 74)
+    hdr = f"{'':52s}{'Low':>7s}{'Base':>7s}{'High':>7s}"
+    print(hdr)
+    for incl, tag in [(True, "INCLUDING McDonald's"), (False, "EXCLUDING McDonald's")]:
+        dvals = [demand_total(s, incl) for s in SCENARIOS]
+        svals = [supply_total(s, incl) for s in SCENARIOS]
+        mids = [(a + b) / 2 for a, b in zip(dvals, svals)]
+        print(f"\n--- {tag} ---")
+        print(f"{'Demand-side build':52s}" + "".join(f"{v:7.1f}" for v in dvals))
+        print(f"{'Supply-side build':52s}" + "".join(f"{v:7.1f}" for v in svals))
+        print(f"{'MARKET SIZE (midpoint)':52s}" + "".join(f"{v:7.1f}" for v in mids))
+    mcd = [demand_channels(s)[MCD_CHANNEL_IDX] for s in SCENARIOS]
+    print(f"\n{'Memo: McDonald''s carve-out (Martin Brower)':52s}" + "".join(f"{v:7.1f}" for v in mcd))
+    print("\nChannel detail (base case, incl. McDonald's):")
+    for (label, _, _, _), v in zip(CHANNELS, demand_channels("base")):
+        print(f"  {label[:70]:72s}{v:6.2f}")
+    print(f"\nWorkbook written to: {OUT_XLSX}")
+
+
+if __name__ == "__main__":
+    build_workbook()
+    print_summary()
