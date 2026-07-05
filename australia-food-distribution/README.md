@@ -10,8 +10,8 @@ Estimates the size of the Australian **foodservice distribution** market — the
 
 | AUD bn, FY2026 | Bear | **Base** | Bull |
 |---|---|---|---|
-| Market size — **including McDonald's** | 21.3 | **26.4** | 32.2 |
-| Market size — **excluding McDonald's** | 19.4 | **24.2** | 29.8 |
+| Market size — **including McDonald's** | 21.5 | **26.5** | 32.3 |
+| Market size — **excluding McDonald's** | 19.6 | **24.3** | 29.9 |
 | Memo: McDonald's carve-out (≈ Martin Brower AU throughput) | 1.9 | **2.2** | 2.4 |
 
 The headline is the midpoint of two independent builds that reconcile within ~8% in the base case:
@@ -19,7 +19,7 @@ The headline is the midpoint of two independent builds that reconcile within ~8%
 | Build | Bear | Base | Bull |
 |---|---|---|---|
 | Demand-side (channel-by-channel), incl. McD | 20.7 | 27.3 | 35.6 |
-| Supply-side (sum of distributors), incl. McD | 21.9 | 25.4 | 28.9 |
+| Supply-side (sum of distributors), incl. McD | 22.3 | 25.7 | 29.0 |
 
 Channel detail, base case (AUD bn of distributor revenue): restaurants & cafés 7.8 · takeaway/QSR ex-McD 4.2 · McDonald's 2.2 · petrol & convenience 3.5 · catering/stadiums/events 3.1 · institutional (hospitals, aged care, prisons, defence, education) 3.0 · pubs & bars 1.7 · hotels 1.0 · clubs 0.9.
 
@@ -31,12 +31,12 @@ Share of the demand-side build incl. McDonald's ($27.3bn, FY2026). Buying groups
 |---|---|---|---|
 | Bidfood Australia | 4.15 | ~15% | Restaurants/cafés, institutional, catering |
 | Countrywide members | 3.8 | ~14% | Independent restaurants/cafés, regional institutional |
-| PFD Food Services | 3.15 | ~12% | Restaurants/cafés, chain QSR, institutional |
+| PFD Food Services | 3.4 | ~12% | Restaurants/cafés, chain QSR (incl. Guzman y Gomez), institutional |
 | NAFDA members | 2.2 | ~8% | Restaurants/cafés, institutional |
 | Martin Brower | 2.15 | ~8% | McDonald's (100%) |
 | Superior Food (Metcash) | 1.6 | ~6% | Restaurants/cafés, catering, QSR |
 | The Distributors members | 1.05 | ~4% | Petrol & convenience route trade |
-| All others (fresh specialists, ethnic/independent wholesalers, other QSR logistics, convenience wholesale) | 9.3 | ~34% | — |
+| All others (fresh specialists, ethnic/independent wholesalers, other QSR logistics, convenience wholesale) | 9.0 | ~33% | — |
 
 The full distributor × segment matrix (editable mix percentages) is on the **Market Shares** sheet of the workbook.
 
@@ -61,7 +61,7 @@ Bear/bull columns move *every* assumption together, so read them as coherent sce
 
 **Supply side**
 - Bidfood Australia revenue ≈ **$3.9bn** (2025) — [IBISWorld company profile](https://www.ibisworld.com/australia/company/bidfood-australia-limited/1619/); rolled to ~$4.15bn FY26 on Bid Corp HY Dec-25 commentary (Australia "highly satisfactory", three new metro sites) — [Bid Corp interim results](https://www.bidcorp-reports.com/results/interim-results-2026/financials.php)
-- PFD Food Services revenue ≈ **$3.0bn** (2025) — [IBISWorld company profile](https://www.ibisworld.com/australia/company/pfd-food-services-pty-ltd/2474/); rolled to ~$3.15bn FY26; ACCC (2021) put PFD at ~15% of wholesale food distribution — [ACCC](https://www.accc.gov.au/media-release/accc-will-not-oppose-woolworths-acquiring-65-share-of-pfd)
+- PFD Food Services revenue ~**$3.4bn** FY26 (market intelligence provided by the model owner; growth driven by chain QSR, notably the Guzman y Gomez distribution contract). IBISWorld had ~$3.0bn 2025 — [company profile](https://www.ibisworld.com/australia/company/pfd-food-services-pty-ltd/2474/); ACCC (2021) put PFD at ~15% of wholesale food distribution — [ACCC](https://www.accc.gov.au/media-release/accc-will-not-oppose-woolworths-acquiring-65-share-of-pfd)
 - Superior Food Group revenue **$1.3bn** LTM Oct-2023, "Australia's third-largest food services distribution business" — [Metcash ASX announcement, Feb 2024](https://www.metcash.com/wp-content/uploads/2024/02/Metcash-announcement-Strategic-Acquisitions-and-Equity-Raise.pdf); [completion](https://www.c-store.com.au/metcash-completes-superior-foods-acquisition/); [ACCC clearance](https://www.accc.gov.au/media-release/metcashs-proposed-acquisition-of-superior-food-services-not-opposed); est. ~$1.6bn FY26 — Metcash FY26 (year ended 30 Apr 2026) Foodservice & Convenience revenue **+14.0%** ex-tobacco — [Retail World](https://retailworldmagazine.com.au/metcash-delivers-fy26-results-amid-tough-conditions/)
 - Countrywide + NAFDA + The Distributors members "purchase and on-sell around **$5.5bn**" (2020) — [IFDA](https://newsforthefoodlover.com/2020/10/10/introducing-independent-food-distributors-australia-ifda/); escalated ~4%/yr to FY26. Note the group entities book only fees/rebates (Countrywide entity revenue ≈ $0.3bn — [IBISWorld](https://www.ibisworld.com/australia/company/countrywide-australasia-limited/564589/)); member turnover is the market-relevant figure. [NAFDA](https://nafda.com.au/) represents 65 independent distributors.
 - Martin Brower Australia is McDonald's dedicated AU distributor — [IBISWorld profile](https://www.ibisworld.com/australia/company/martin-brower-australia-holdings-pty-ltd/524462/); [Martin Brower AU](https://martinbrower.com.au/logistics). Modelled as McDonald's system sales × food & paper %, rather than an independent revenue estimate.
