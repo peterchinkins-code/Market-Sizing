@@ -155,6 +155,42 @@ ASSUMPTIONS = [
 
 ASSUMPTION_ROW = {}  # code -> Assumptions sheet row (filled when writing)
 
+# ---------------------------------------------------------------------------
+# Named variants: run the SAME model with alternative assumption sets.
+#   python3 build_model.py                      -> central version
+#   python3 build_model.py --variant pfd-largest
+# Each variant overrides (low, base, high) for selected assumptions and writes
+# its own workbook (suffix = variant name). The central model is untouched.
+# ---------------------------------------------------------------------------
+VARIANTS = {
+    "pfd-largest": {
+        "title": "PFD is the #1 foodservice distributor at $3.4bn",
+        "narrative": (
+            "For PFD ($3.4bn) to be the largest single foodservice distributor, Bidfood Australia must sit "
+            "below $3.4bn. The ~8% QSR exit (~$0.3bn) alone is not enough from a $4.15bn base. This variant "
+            "assumes BOTH: (1) the IBISWorld ~$3.9bn 2025 figure overstated Bidfood's AU foodservice "
+            "distribution revenue (e.g. it included New Zealand or non-distribution revenue — Bid Corp "
+            "reports Australasia, not Australia, and NZ is ~$0.7-0.8bn), and (2) the exited QSR book "
+            "offset underlying free-trade growth, leaving Bidfood AU at ~$3.2bn."
+        ),
+        "overrides": {
+            "sup_bidfood": (3.0, 3.2, 3.4,
+                            "VARIANT: Bidfood AU foodservice-only, ex-NZ, after QSR exit — consistent with "
+                            "PFD ($3.4bn) ranking #1; central model uses IBISWorld-based $4.15bn"),
+        },
+    },
+}
+
+
+def apply_variant(name: str) -> dict:
+    """Mutates ASSUMPTIONS with the variant's overrides. Returns the variant spec."""
+    spec = VARIANTS[name]
+    for code, (lo, base, hi, note) in spec["overrides"].items():
+        a = next(x for x in ASSUMPTIONS if x.code == code)
+        a.low, a.base, a.high = lo, base, hi
+        a.source = f"{note}. [Central model: {a.source}]"
+    return spec
+
 
 # ---------------------------------------------------------------------------
 # Demand-side channel definitions
@@ -331,12 +367,19 @@ def style_header(ws, row, cols):
         cell.alignment = Alignment(vertical="center", wrap_text=True)
 
 
+VARIANT_NOTE = None  # set when running a named variant
+
+
 def write_readme(wb):
     ws = wb.active
     ws.title = "Read Me"
     ws.column_dimensions["A"].width = 118
     lines = [
         ("Australia Food Distribution Market Model — ex-alcohol, ex-supermarket retail (FY2026, AUD billions)", True),
+    ]
+    if VARIANT_NOTE:
+        lines += [("", False), (f"*** VARIANT RUN: {VARIANT_NOTE} ***", True), ("", False)]
+    lines += [
         ("", False),
         ("WHAT THIS SIZES: the wholesale revenue pool of foodservice distributors — companies like Bidfood, PFD,", False),
         ("Superior Food (Metcash), Countrywide & NAFDA member distributors, The Distributors, and Martin Brower —", False),
@@ -862,5 +905,17 @@ def print_summary() -> None:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Build the AU food distribution market model workbook")
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default=None,
+                    help="run a named alternative assumption set (central model if omitted)")
+    args = ap.parse_args()
+    if args.variant:
+        spec = apply_variant(args.variant)
+        VARIANT_NOTE = f"{args.variant} — {spec['title']}"
+        OUT_XLSX = OUT_DIR / f"AU_food_distribution_market_model_{args.variant.replace('-', '_')}.xlsx"
+        print(f"VARIANT: {args.variant} — {spec['title']}")
+        print(spec["narrative"] + "\n")
     build_workbook()
     print_summary()
