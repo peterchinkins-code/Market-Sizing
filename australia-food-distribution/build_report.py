@@ -442,7 +442,7 @@ def build_deck(n, charts):
                   "Estimated revenue by segment group, base case — full nine-channel matrix on the next slide")
     s.shapes.add_picture(str(charts["segments"]), Inches(0.45), Inches(1.5), height=Inches(5.3))
     add_bullets(s, Inches(8.75), Inches(1.7), Inches(4.1), Inches(5.2), [
-        "Bidfood: broadest book — institutional/government contracts are the differentiator.",
+        "Bidfood: broadest book — institutional/government contracts are the differentiator; exited chain QSR (Bid Corp reporting) to focus on free-trade/independent customers.",
         "PFD: QSR-weighted (26% of revenue) after the GYG win; seafood heritage in restaurants.",
         "Countrywide & NAFDA members: the independent café/restaurant backbone plus regional institutional.",
         "Martin Brower: single-customer (McDonald's).",

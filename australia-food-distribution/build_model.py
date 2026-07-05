@@ -230,8 +230,8 @@ SUPPLY_ROWS = [  # (assumption code or None for Martin Brower link, label)
 DISTRIBUTORS = [
     # (name, revenue kind, mix {channel_idx: share}, note)
     ("Bidfood Australia", ("assumption", "sup_bidfood"),
-     {0: .30, 1: .08, 3: .10, 4: .06, 5: .08, 6: .14, 7: .22, 8: .02},
-     "Broadline leader; strongest in institutional/government contracts (health, aged care, defence), pubs/clubs and independent restaurants"),
+     {0: .33, 3: .11, 4: .06, 5: .08, 6: .16, 7: .24, 8: .02},
+     "Broadline leader; has EXITED chain QSR (per Bid Corp reporting — strategic focus on higher-margin free-trade/independent customers); strongest in institutional/government contracts (health, aged care, defence), pubs/clubs and independent restaurants"),
     ("Countrywide member distributors", ("bg_split", "bg_split_countrywide"),
      {0: .35, 1: .10, 3: .10, 4: .05, 5: .04, 6: .12, 7: .19, 8: .05},
      "~90+ independent members; skew to independent cafés/restaurants, regional pubs/clubs and regional institutional"),
