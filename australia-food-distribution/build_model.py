@@ -19,7 +19,8 @@ Two headline outputs: market size INCLUDING and EXCLUDING McDonald's
 
 Method
 ------
-Triangulates two independent builds, all in AUD billions, FY2025 basis:
+Triangulates two independent builds, all in AUD billions, FY2026 basis
+(year ended 30 June 2026; rebased from FY2025 in July 2026):
   1. DEMAND side: channel-by-channel consumer/institutional spend
      -> strip GST and alcohol -> apply food COGS %
      -> apply "% purchased via distributors" (vs direct-from-manufacturer,
@@ -69,25 +70,25 @@ class Assumption:
 
 
 ASSUMPTIONS = [
-    # --- Channel sales (AUD bn, FY2025) -----------------------------------
-    Assumption("rest_cafe_sales", "Restaurants & cafés — annual turnover (incl. GST)", "AUD bn", 40.0, 42.0, 44.0,
-               "ABS: cafés, restaurants & takeaway turnover $66.3bn FY25; restaurants+cafés share est. ~63% (IBISWorld: Restaurants ~$27bn + Cafés/coffee ~$11bn + catering-adjacent)", "Channel sales"),
-    Assumption("takeaway_sales", "Takeaway/QSR food services — annual turnover (incl. GST, incl. McDonald's)", "AUD bn", 23.0, 24.3, 26.0,
-               "ABS FY25 $66.3bn total less restaurants & cafés estimate", "Channel sales"),
-    Assumption("mcd_system_sales", "McDonald's Australia system-wide sales (incl. GST)", "AUD bn", 6.5, 7.0, 7.5,
-               "~980-1,050 restaurants (Statista 2025) x ~AUD 6.8-7m average unit volume; AU is McDonald's largest licensed/developmental international market by contribution", "Channel sales"),
-    Assumption("pubs_revenue", "Pubs, bars & nightclubs — industry revenue (ex-GST)", "AUD bn", 19.0, 20.0, 21.3,
-               "IBISWorld: $20.0bn in 2025, $21.3bn in 2026", "Channel sales"),
-    Assumption("clubs_revenue", "Licensed/social clubs — industry revenue (ex-GST)", "AUD bn", 10.5, 11.5, 12.5,
-               "IBISWorld Social Clubs industry (incl. gaming revenue; food share applied below)", "Channel sales"),
-    Assumption("hotel_fnb_food_sales", "Hotels & accommodation — food + non-alc beverage sales", "AUD bn", 3.5, 4.5, 5.5,
-               "Estimate: accommodation industry F&B departments (conference, restaurant, room service), ex-alcohol", "Channel sales"),
-    Assumption("catering_revenue", "Catering services (corporate, events, stadiums, airline, remote camps) — revenue", "AUD bn", 11.0, 12.7, 14.0,
-               "IBISWorld Catering Services: $12.7bn FY2024-25", "Channel sales"),
-    Assumption("institutional_food_spend", "Institutional self-operated food procurement (hospitals, aged care, prisons, defence, education)", "AUD bn", 2.8, 3.4, 4.2,
-               "Bottom-up est.: public/private hospitals ~$0.8bn; residential aged care ~$0.9bn (~190k beds x ~$12-14/day); corrections ~$0.15bn (~44k prisoners); defence ~$0.35bn; schools/boarding/childcare ~$1.2bn. Outsourced portions counted under Catering.", "Channel sales"),
-    Assumption("conv_food_retail_sales", "Petrol & convenience — food + non-alc beverage retail sales only (incl. GST; ex-fuel, ex-tobacco, ex-alcohol)", "AUD bn", 5.0, 6.0, 7.0,
-               "AACS: convenience merchandise sales ~$11bn ex-fuel; food/drinks ~55-60% share ex-tobacco", "Channel sales"),
+    # --- Channel sales (AUD bn, FY2026 = year ended 30 June 2026) ----------
+    Assumption("rest_cafe_sales", "Restaurants & cafés — annual turnover (incl. GST)", "AUD bn", 42.0, 44.0, 46.0,
+               "ABS: cafés/restaurants/takeaway turnover $66.3bn FY25, rolled to ~$69.5-70bn FY26 (ABS spend +8.7% early 2026, +5.7% yoy Apr-26); restaurants+cafés share est. ~63%", "Channel sales"),
+    Assumption("takeaway_sales", "Takeaway/QSR food services — annual turnover (incl. GST, incl. McDonald's)", "AUD bn", 24.5, 25.7, 27.5,
+               "ABS FY26 total (~$69.5-70bn est.) less restaurants & cafés estimate; takeaway was the strongest-growing hospitality category in FY26", "Channel sales"),
+    Assumption("mcd_system_sales", "McDonald's Australia system-wide sales (incl. GST)", "AUD bn", 6.9, 7.4, 7.9,
+               "~1,000+ restaurants (Statista 2025) x ~AUD 7m+ average unit volume; McDonald's reported strong AU comparable sales (intl segment comps +5.3% 2025)", "Channel sales"),
+    Assumption("pubs_revenue", "Pubs, bars & nightclubs — industry revenue (ex-GST)", "AUD bn", 20.3, 21.3, 22.3,
+               "IBISWorld: $21.3bn in 2026 ($20.0bn in 2025)", "Channel sales"),
+    Assumption("clubs_revenue", "Licensed/social clubs — industry revenue (ex-GST)", "AUD bn", 10.9, 11.9, 12.9,
+               "IBISWorld Social Clubs industry (incl. gaming revenue; food share applied below), FY25 ~$11.5bn grown ~3%", "Channel sales"),
+    Assumption("hotel_fnb_food_sales", "Hotels & accommodation — food + non-alc beverage sales", "AUD bn", 3.7, 4.7, 5.7,
+               "Estimate: accommodation industry F&B departments (conference, restaurant, room service), ex-alcohol; FY25 est. +~4%", "Channel sales"),
+    Assumption("catering_revenue", "Catering services (corporate, events, stadiums, airline, remote camps) — revenue", "AUD bn", 11.6, 13.3, 14.6,
+               "IBISWorld Catering Services $12.7bn FY2024-25, grown ~5% (corporate catering demand called out in Metcash FY26 commentary)", "Channel sales"),
+    Assumption("institutional_food_spend", "Institutional self-operated food procurement (hospitals, aged care, prisons, defence, education)", "AUD bn", 2.9, 3.55, 4.4,
+               "Bottom-up est. (FY25 ~$3.4bn +~4% food inflation): hospitals ~$0.85bn; residential aged care ~$0.95bn (~190k beds); corrections ~$0.15bn; defence ~$0.35bn; schools/boarding/childcare ~$1.25bn. Outsourced portions counted under Catering.", "Channel sales"),
+    Assumption("conv_food_retail_sales", "Petrol & convenience — food + non-alc beverage retail sales only (incl. GST; ex-fuel, ex-tobacco, ex-alcohol)", "AUD bn", 5.3, 6.3, 7.3,
+               "AACS: convenience merchandise sales ~$11bn+ ex-fuel; food/drinks ~55-60% share ex-tobacco; fresh-food-to-go the growth segment", "Channel sales"),
     # --- Conversion factors -------------------------------------------------
     Assumption("gst_divisor", "GST divisor for GST-inclusive channel figures", "x", 1.1, 1.1, 1.1,
                "10% GST; ABS turnover and system sales quoted GST-inclusive; IBISWorld revenue treated ex-GST", "Conversion factors"),
@@ -124,22 +125,22 @@ ASSUMPTIONS = [
                "Government tenders typically awarded to distributors (state health contracts a stated PFD/Bidfood strength)", "Distributor share of purchases"),
     Assumption("dist_share_convenience", "% via distributors/wholesalers — petrol & convenience food/bev", "%", 0.78, 0.85, 0.92,
                "The Distributors, Metcash C&I/Campbells, PFD/Bidfood service this channel; some direct-store-delivery by manufacturers (drinks, bread, dairy)", "Distributor share of purchases"),
-    # --- Supply side: distributor revenues (AUD bn) --------------------------
-    Assumption("sup_bidfood", "Bidfood Australia revenue", "AUD bn", 3.7, 3.9, 4.1,
-               "IBISWorld company profile: ~$3.9bn total revenue 2025 (Bid Corp subsidiary)", "Supply side — distributor revenue"),
-    Assumption("sup_pfd", "PFD Food Services revenue (Woolworths-controlled since 2021, still foodservice-only)", "AUD bn", 2.8, 3.0, 3.2,
-               "IBISWorld company profile: ~$3.0bn total revenue 2025", "Supply side — distributor revenue"),
-    Assumption("sup_superior", "Superior Food Group (Metcash) revenue", "AUD bn", 1.35, 1.45, 1.55,
-               "$1.3bn LTM Oct-2023 at acquisition (ASX announcement); grown since; 'Australia's third-largest foodservice distributor'", "Supply side — distributor revenue"),
-    Assumption("sup_buying_groups", "Countrywide + NAFDA + The Distributors — member distributor combined sales", "AUD bn", 6.0, 6.7, 7.4,
-               "IFDA: members of the three groups purchase & on-sell ~$5.5bn (2020), escalated ~4%/yr to FY25. Note: group entities themselves report only ~$0.3bn (Countrywide) as they book rebates/charges, not member turnover", "Supply side — distributor revenue"),
-    Assumption("sup_other_qsr_logistics", "Other dedicated QSR contract distribution (KFC/Yum, Hungry Jack's, Subway et al. volume not via broadliners above)", "AUD bn", 0.9, 1.2, 1.5,
+    # --- Supply side: distributor revenues (AUD bn, FY2026) ------------------
+    Assumption("sup_bidfood", "Bidfood Australia revenue", "AUD bn", 3.95, 4.15, 4.35,
+               "IBISWorld ~$3.9bn 2025; Bid Corp HY Dec-25: Australia 'highly satisfactory', three new metro sites (Sydney/Melbourne/Brisbane) — est. +5-6% FY26", "Supply side — distributor revenue"),
+    Assumption("sup_pfd", "PFD Food Services revenue (Woolworths-controlled since 2021, still foodservice-only)", "AUD bn", 2.95, 3.15, 3.35,
+               "IBISWorld ~$3.0bn 2025, grown ~5% with the market; ACCC (2021) put PFD at ~15% of wholesale food distribution", "Supply side — distributor revenue"),
+    Assumption("sup_superior", "Superior Food Group (Metcash) revenue", "AUD bn", 1.5, 1.6, 1.7,
+               "$1.3bn LTM Oct-2023 at acquisition; Metcash FY26 (yr to Apr-26): Foodservice & Convenience revenue +14.0% ex-tobacco with Superior integration a driver — clearly outgrowing the market", "Supply side — distributor revenue"),
+    Assumption("sup_buying_groups", "Countrywide + NAFDA + The Distributors — member distributor combined sales", "AUD bn", 6.3, 7.0, 7.7,
+               "IFDA: members of the three groups purchase & on-sell ~$5.5bn (2020), escalated ~4%/yr to FY26. Note: group entities themselves report only ~$0.3bn (Countrywide) as they book rebates/charges, not member turnover", "Supply side — distributor revenue"),
+    Assumption("sup_other_qsr_logistics", "Other dedicated QSR contract distribution (KFC/Yum, Hungry Jack's, Subway et al. volume not via broadliners above)", "AUD bn", 0.95, 1.25, 1.55,
                "Estimate from other-QSR demand channel less share already inside PFD/Bidfood", "Supply side — distributor revenue"),
-    Assumption("sup_conv_wholesale", "Convenience-channel wholesale not in buying groups (Metcash Campbells/C&I food-bev share etc.)", "AUD bn", 0.8, 1.0, 1.2,
-               "Metcash Food ex-supermarkets convenience wholesale, food & non-alc share, est.", "Supply side — distributor revenue"),
-    Assumption("sup_fresh_specialists", "Non-aligned fresh specialists (produce, meat, seafood, dairy, bakery distributors)", "AUD bn", 3.0, 3.5, 4.2,
-               "Long tail: Simon George & Sons, produce co-ops, meat/seafood wholesalers supplying foodservice outside buying groups", "Supply side — distributor revenue"),
-    Assumption("sup_unaligned_independents", "Unaligned independent & ethnic foodservice wholesalers", "AUD bn", 1.2, 1.8, 2.4,
+    Assumption("sup_conv_wholesale", "Convenience-channel wholesale not in buying groups (Metcash Campbells/C&I food-bev share etc.)", "AUD bn", 0.85, 1.05, 1.25,
+               "Metcash Food ex-supermarkets convenience wholesale, food & non-alc share, est.; Metcash FS&C segment growing strongly", "Supply side — distributor revenue"),
+    Assumption("sup_fresh_specialists", "Non-aligned fresh specialists (produce, meat, seafood, dairy, bakery distributors)", "AUD bn", 3.1, 3.65, 4.35,
+               "Long tail: Simon George & Sons, produce co-ops, meat/seafood wholesalers supplying foodservice outside buying groups; grown with food inflation", "Supply side — distributor revenue"),
+    Assumption("sup_unaligned_independents", "Unaligned independent & ethnic foodservice wholesalers", "AUD bn", 1.25, 1.9, 2.5,
                "Asian/Mediterranean restaurant supply chains largely outside IFDA groups; cash & carry hybrid operators", "Supply side — distributor revenue"),
     Assumption("sup_overlap_adjustment", "Overlap adjustment (specialists that are also buying-group members, double-count risk)", "AUD bn", -0.8, -0.5, -0.3,
                "Some fresh specialists/independents are Countrywide or NAFDA members; negative = deduction", "Supply side — distributor revenue"),
@@ -335,7 +336,7 @@ def write_readme(wb):
     ws.title = "Read Me"
     ws.column_dimensions["A"].width = 118
     lines = [
-        ("Australia Food Distribution Market Model — ex-alcohol, ex-supermarket retail (FY2025, AUD billions)", True),
+        ("Australia Food Distribution Market Model — ex-alcohol, ex-supermarket retail (FY2026, AUD billions)", True),
         ("", False),
         ("WHAT THIS SIZES: the wholesale revenue pool of foodservice distributors — companies like Bidfood, PFD,", False),
         ("Superior Food (Metcash), Countrywide & NAFDA member distributors, The Distributors, and Martin Brower —", False),
@@ -352,7 +353,7 @@ def write_readme(wb):
         ("formula-linked and recalculates. Low/High columns are coherent bear/bull scenarios (all assumptions moved", False),
         ("together), so treat them as bounds, not a confidence interval.", False),
         ("", False),
-        ("KEY SOURCES: ABS cafés/restaurants/takeaway turnover FY25 ($66.3bn, 89k businesses); IBISWorld company", False),
+        ("KEY SOURCES: ABS cafés/restaurants/takeaway turnover ($66.3bn FY25 rolled to ~$70bn FY26); IBISWorld company", False),
         ("profiles (Bidfood ~$3.9bn, PFD ~$3.0bn, 2025) and industry reports (Pubs $20.0bn 2025, Catering $12.7bn);", False),
         ("Metcash ASX announcement Feb-2024 (Superior Food $1.3bn LTM revenue, 'third-largest'); IFDA (Countrywide +", False),
         ("NAFDA + The Distributors members on-sell ~$5.5bn, 2020); Statista (McDonald's AU ~980+ restaurants).", False),
@@ -435,7 +436,7 @@ def write_demand(wb):
         ws[f"A{row}"].font = TOT_FONT
         ws[f"A{row}"].fill = TOT_FILL
         row += 1
-    ws[f"A{row + 1}"] = "All figures AUD billions, FY2025 basis. Distributor revenue = venues' purchase cost of food & non-alcoholic beverages bought through distributors."
+    ws[f"A{row + 1}"] = "All figures AUD billions, FY2026 basis (year ended 30 June 2026; some anchors extrapolated from FY25/CY25 data). Distributor revenue = venues' purchase cost of food & non-alcoholic beverages bought through distributors."
     return {"mcd_row": mcd_row, "total_incl_row": last + 1, "total_excl_row": last + 2}
 
 
@@ -493,7 +494,7 @@ def write_summary(wb, d, s):
     widths = {"A": 66, "B": 13, "C": 13, "D": 13}
     for col, w in widths.items():
         ws.column_dimensions[col].width = w
-    ws["A1"] = "Australian foodservice distribution market, ex-alcohol (AUD bn, FY2025)"
+    ws["A1"] = "Australian foodservice distribution market, ex-alcohol (AUD bn, FY2026)"
     ws["A1"].font = Font(bold=True, size=13)
     ws.append([])
     ws.append(["", "Low (bear)", "Base", "High (bull)"])
@@ -833,7 +834,7 @@ def build_workbook() -> None:
 
 
 def print_summary() -> None:
-    print("Australian foodservice distribution market, ex-alcohol (AUD bn, FY2025)")
+    print("Australian foodservice distribution market, ex-alcohol (AUD bn, FY2026)")
     print("=" * 74)
     hdr = f"{'':52s}{'Low':>7s}{'Base':>7s}{'High':>7s}"
     print(hdr)
