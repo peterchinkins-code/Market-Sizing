@@ -32,10 +32,14 @@ output/AU_food_distribution_market_model.xlsx — a formula-driven workbook
 (change any assumption on the Assumptions sheet and the model recalculates).
 """
 
+import re
+import shutil
+import xml.etree.ElementTree as ET
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -388,7 +392,7 @@ def write_supply(wb, demand_refs):
                 c.value = f"='Demand Build'!{dcol}{mcd_row}"
                 c.number_format = NUM
                 c.border = BORDER
-            ws[f"E{row}"] = "= McDonald's system sales ex-GST x food & paper % (Demand Build row); Martin Brower is McDonald's sole AU distributor"
+            ws[f"E{row}"] = "Equals McDonald's system sales ex-GST x food & paper % (Demand Build row); Martin Brower is McDonald's sole AU distributor"
         else:
             a = next(x for x in ASSUMPTIONS if x.code == code)
             for col, scen in (("B", "low"), ("C", "base"), ("D", "high")):
@@ -497,6 +501,116 @@ def write_sensitivity(wb):
     ws[f"A{r+1}"] = "Static table (regenerate via build_model.py). Base total: %.2f AUD bn." % base
 
 
+# ---------------------------------------------------------------------------
+# Cached-value injection
+# openpyxl saves formulas WITHOUT their computed results. Desktop Excel
+# recalculates on open, but preview-only viewers (Google Drive, claude.ai,
+# Quick Look) show the stored cached values — i.e. zeros/blanks. So we
+# evaluate every formula in Python and inject the result into the sheet XML.
+# ---------------------------------------------------------------------------
+class FormulaEvaluator:
+    """Evaluates this workbook's formulas (assumption refs, SUM/AVERAGE
+    ranges, cross-sheet and same-sheet cell refs, arithmetic)."""
+
+    def __init__(self, wb):
+        self.wb = wb
+        self.cache = {}
+
+    def cellval(self, sheet: str, addr: str):
+        key = (sheet, addr)
+        if key not in self.cache:
+            v = self.wb[sheet][addr].value
+            self.cache[key] = (
+                self.evaluate(sheet, v) if isinstance(v, str) and v.startswith("=")
+                else (v if v is not None else 0)
+            )
+        return self.cache[key]
+
+    def evaluate(self, sheet: str, formula: str) -> float:
+        f = formula.lstrip("=")
+        xref = lambda mm: repr(self.cellval(mm.group(1), mm.group(2) + mm.group(3)))
+        f = re.sub(r"'([^']+)'!\$?([A-Z])\$?(\d+)(?!\d)", xref, f)
+        f = re.sub(r"(\w+)!\$?([A-Z])\$?(\d+)(?!\d)", xref, f)
+
+        def rng(mm):
+            fn, c1, r1, r2 = mm.group(1), mm.group(2), int(mm.group(3)), int(mm.group(5))
+            out = [self.cellval(sheet, f"{c1}{rr}") for rr in range(r1, r2 + 1)]
+            return repr(sum(out) if fn == "SUM" else sum(out) / len(out))
+
+        f = re.sub(r"(SUM|AVERAGE)\(([A-Z])(\d+):([A-Z])(\d+)\)", rng, f)
+        f = re.sub(r"(?<![A-Za-z0-9_.'!$])([A-Z])(\d+)(?!\d)",
+                   lambda mm: repr(self.cellval(sheet, mm.group(1) + mm.group(2))), f)
+        return eval(f)  # arithmetic on floats only at this point
+
+
+XML_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+
+
+def inject_cached_values(path: Path) -> int:
+    """Rewrite the xlsx, adding a cached <v> result to every formula cell."""
+    wb = load_workbook(path)
+    ev = FormulaEvaluator(wb)
+
+    # map sheet name -> worksheet xml path inside the zip
+    with zipfile.ZipFile(path) as z:
+        book = ET.fromstring(z.read("xl/workbook.xml"))
+        rels = ET.fromstring(z.read("xl/_rels/xl/workbook.xml.rels".replace("xl/_rels/xl/", "xl/_rels/")))
+        rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+        rid_target = {r.get("Id"): r.get("Target") for r in rels.iter(f"{{{rel_ns}}}Relationship")}
+        doc_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        def target_path(t: str) -> str:  # rels targets may be absolute (/xl/...) or relative to xl/
+            return t.lstrip("/") if t.startswith("/") else "xl/" + t
+
+        sheet_file = {
+            s.get("name"): target_path(rid_target[s.get(f"{{{doc_ns}}}id")])
+            for s in book.iter(f"{{{XML_NS}}}sheet")
+        }
+        contents = {name: z.read(name) for name in z.namelist()}
+
+    ET.register_namespace("", XML_NS)
+    injected = 0
+    for sheet_name, xml_path in sheet_file.items():
+        root = ET.fromstring(contents[xml_path])
+        changed = False
+        for c in root.iter(f"{{{XML_NS}}}c"):
+            if c.find(f"{{{XML_NS}}}f") is None:
+                continue
+            v = c.find(f"{{{XML_NS}}}v")  # openpyxl writes an EMPTY <v/> → previews show 0
+            if v is None:
+                v = ET.SubElement(c, f"{{{XML_NS}}}v")
+            if not v.text:
+                val = ev.cellval(sheet_name, c.get("r"))
+                v.text = repr(round(float(val), 10))
+                changed = True
+                injected += 1
+        if changed:
+            contents[xml_path] = ET.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+    tmp = path.with_suffix(".tmp.xlsx")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in contents.items():
+            z.writestr(name, data)
+    shutil.move(tmp, path)
+    return injected
+
+
+def self_check(path: Path) -> None:
+    """Confirm the cached values a viewer will display match the Python model."""
+    wb = load_workbook(path, data_only=True)
+    checks = [
+        ("Summary!C6", (demand_total("base", True) + supply_total("base", True)) / 2),
+        ("Summary!C9", (demand_total("base", False) + supply_total("base", False)) / 2),
+        ("Summary!C10", demand_channels("base")[MCD_CHANNEL_IDX]),
+        ("Demand Build!D11", demand_total("base", True)),
+        ("Supply Build!C12", supply_total("base", True)),
+    ]
+    for ref, expect in checks:
+        sheet, addr = ref.split("!")
+        got = wb[sheet][addr].value
+        assert got is not None and abs(got - expect) < 1e-6, f"{ref}: {got} != {expect}"
+    print(f"Self-check OK: cached values present and match model (e.g. Summary!C6 = {wb['Summary']['C6'].value:.2f})")
+
+
 def build_workbook() -> None:
     wb = Workbook()
     write_readme(wb)
@@ -505,8 +619,12 @@ def build_workbook() -> None:
     s = write_supply(wb, d)
     write_summary(wb, d, s)
     write_sensitivity(wb)
+    wb.calculation.fullCalcOnLoad = True  # Excel recalcs on open after edits
     OUT_DIR.mkdir(exist_ok=True)
     wb.save(OUT_XLSX)
+    n = inject_cached_values(OUT_XLSX)
+    print(f"Injected cached values into {n} formula cells")
+    self_check(OUT_XLSX)
 
 
 def print_summary() -> None:
