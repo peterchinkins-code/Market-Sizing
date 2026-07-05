@@ -23,6 +23,23 @@ The headline is the midpoint of two independent builds that reconcile within ~8%
 
 Channel detail, base case (AUD bn of distributor revenue): restaurants & cafés 7.4 · takeaway/QSR ex-McD 4.0 · McDonald's 2.0 · petrol & convenience 3.3 · catering/stadiums/events 2.9 · institutional (hospitals, aged care, prisons, defence, education) 2.9 · pubs & bars 1.6 · hotels 1.0 · clubs 0.9.
 
+## Estimated market shares (base case)
+
+Share of the demand-side build incl. McDonald's ($26.0bn). Buying groups (Countrywide, NAFDA, The Distributors) are networks of independent distributors counted as one entity each; no distributor publishes segment revenue, so the mixes are estimates (rationale on the Market Shares sheet).
+
+| Distributor | Revenue AUD bn | Share | Largest segments |
+|---|---|---|---|
+| Bidfood Australia | 3.9 | ~15% | Restaurants/cafés, institutional, catering |
+| Countrywide members | 3.6 | ~14% | Independent restaurants/cafés, regional institutional |
+| PFD Food Services | 3.0 | ~12% | Restaurants/cafés, chain QSR, institutional |
+| NAFDA members | 2.1 | ~8% | Restaurants/cafés, institutional |
+| Martin Brower | 2.0 | ~8% | McDonald's (100%) |
+| Superior Food (Metcash) | 1.45 | ~6% | Restaurants/cafés, catering, QSR |
+| The Distributors members | 1.0 | ~4% | Petrol & convenience route trade |
+| All others (fresh specialists, ethnic/independent wholesalers, other QSR logistics, convenience wholesale) | 8.9 | ~34% | — |
+
+The full distributor × segment matrix (editable mix percentages) is on the **Market Shares** sheet of the workbook.
+
 ## Method
 
 Two independent triangulated builds:

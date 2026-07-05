@@ -143,6 +143,13 @@ ASSUMPTIONS = [
                "Asian/Mediterranean restaurant supply chains largely outside IFDA groups; cash & carry hybrid operators", "Supply side — distributor revenue"),
     Assumption("sup_overlap_adjustment", "Overlap adjustment (specialists that are also buying-group members, double-count risk)", "AUD bn", -0.8, -0.5, -0.3,
                "Some fresh specialists/independents are Countrywide or NAFDA members; negative = deduction", "Supply side — distributor revenue"),
+    # --- Buying-group split (feeds Market Shares sheet only) ----------------
+    Assumption("bg_split_countrywide", "Countrywide share of combined buying-group member sales", "%", 0.54, 0.54, 0.54,
+               "Countrywide is the largest group (~90+ member distributors nationally); est. split of the combined IFDA figure", "Buying-group split (Market Shares sheet)"),
+    Assumption("bg_split_nafda", "NAFDA share of combined buying-group member sales", "%", 0.31, 0.31, 0.31,
+               "NAFDA represents 65 independently owned distributors (nafda.com.au)", "Buying-group split (Market Shares sheet)"),
+    Assumption("bg_split_thedistributors", "The Distributors share of combined buying-group member sales", "%", 0.15, 0.15, 0.15,
+               "The Distributors: ~30 member warehouses, route trade to convenience/petrol & independent retail", "Buying-group split (Market Shares sheet)"),
 ]
 
 ASSUMPTION_ROW = {}  # code -> Assumptions sheet row (filled when writing)
@@ -209,6 +216,65 @@ SUPPLY_ROWS = [  # (assumption code or None for Martin Brower link, label)
     ("sup_unaligned_independents", "Unaligned independent & ethnic wholesalers"),
     ("sup_overlap_adjustment", "Less: overlap adjustment"),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Distributor x segment mix (feeds the Market Shares sheet)
+# Channel indices follow CHANNELS order:
+# 0 restaurants/cafés, 1 takeaway/QSR ex-McD, 2 McDonald's, 3 pubs, 4 clubs,
+# 5 hotels, 6 catering, 7 institutional, 8 petrol & convenience
+# Mixes are estimates from each player's stated customer base (see notes);
+# each must sum to 100%.
+# ---------------------------------------------------------------------------
+DISTRIBUTORS = [
+    # (name, revenue kind, mix {channel_idx: share}, note)
+    ("Bidfood Australia", ("assumption", "sup_bidfood"),
+     {0: .30, 1: .08, 3: .10, 4: .06, 5: .08, 6: .14, 7: .22, 8: .02},
+     "Broadline leader; strongest in institutional/government contracts (health, aged care, defence), pubs/clubs and independent restaurants"),
+    ("Countrywide member distributors", ("bg_split", "bg_split_countrywide"),
+     {0: .35, 1: .10, 3: .10, 4: .05, 5: .04, 6: .12, 7: .19, 8: .05},
+     "~90+ independent members; skew to independent cafés/restaurants, regional pubs/clubs and regional institutional"),
+    ("PFD Food Services", ("assumption", "sup_pfd"),
+     {0: .32, 1: .20, 3: .08, 4: .04, 5: .04, 6: .09, 7: .15, 8: .08},
+     "Seafood heritage, national branch network; notably strong in chain QSR supply and petrol & convenience foodservice"),
+    ("NAFDA member distributors", ("bg_split", "bg_split_nafda"),
+     {0: .33, 1: .10, 3: .08, 4: .05, 5: .04, 6: .12, 7: .22, 8: .06},
+     "65 independent members; procurement group strength in institutional (health, education, corrections) and independent venues"),
+    ("Martin Brower Australia", ("mcd_link", None),
+     {2: 1.0},
+     "McDonald's dedicated supply chain — 100% of revenue is the McDonald's channel"),
+    ("Superior Food Group (Metcash)", ("assumption", "sup_superior"),
+     {0: .30, 1: .20, 3: .05, 4: .03, 5: .05, 6: .25, 7: .10, 8: .02},
+     "Metcash disclosure: ~20,000 customers incl. QSR, corporate caterers, cafés, restaurants, hotels — hence QSR/catering skew"),
+    ("The Distributors member warehouses", ("bg_split", "bg_split_thedistributors"),
+     {0: .15, 1: .05, 3: .05, 4: .03, 8: .72},
+     "Route-trade group: petrol & convenience, corner stores, kiosks; small foodservice share"),
+]
+
+for _name, _, _mix, _ in DISTRIBUTORS:
+    assert abs(sum(_mix.values()) - 1.0) < 1e-9, f"mix for {_name} != 100%"
+
+
+def distributor_revenue(scenario: str, kind_code) -> float:
+    kind, code = kind_code
+    g = getter(scenario)
+    if kind == "assumption":
+        return g(code)
+    if kind == "bg_split":
+        return g("sup_buying_groups") * g(code)
+    return CHANNELS[MCD_CHANNEL_IDX][2](g)  # mcd_link
+
+
+def market_share_matrix(scenario: str):
+    """Returns (rows, residual, channel_totals): named-distributor AUD bn by
+    channel, plus per-channel residual for all other distributors."""
+    ch_totals = demand_channels(scenario)
+    rows = []
+    for name, kind_code, mix, _ in DISTRIBUTORS:
+        rev = distributor_revenue(scenario, kind_code)
+        rows.append((name, [rev * mix.get(i, 0.0) for i in range(len(CHANNELS))]))
+    residual = [ch_totals[i] - sum(r[1][i] for r in rows) for i in range(len(CHANNELS))]
+    return rows, residual, ch_totals
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +533,130 @@ def write_summary(wb, d, s):
     return {"summary_rows": (4, r - 1)}
 
 
+def write_market_shares(wb, demand_refs):
+    """Distributor x segment matrix. Block A: editable segment-mix %.
+    Block B: implied AUD bn by segment (formula = revenue x mix), residual
+    'all others' per channel, and market share per distributor."""
+    ws = wb.create_sheet("Market Shares")
+    n_ch = len(CHANNELS)
+    ch_cols = [get_column_letter(3 + i) for i in range(n_ch)]     # C..K
+    tot_col = get_column_letter(3 + n_ch)                          # L
+    shr_col = get_column_letter(4 + n_ch)                          # M
+    ws.column_dimensions["A"].width = 36
+    ws.column_dimensions["B"].width = 12
+    for c in ch_cols:
+        ws.column_dimensions[c].width = 11.5
+    ws.column_dimensions[tot_col].width = 11
+    ws.column_dimensions[shr_col].width = 11
+    short = ["Restaurants & cafés", "Takeaway/QSR ex-McD", "McDonald's", "Pubs & bars", "Clubs",
+             "Hotels/accomm.", "Catering/events", "Institutional", "Petrol & convenience"]
+
+    ws["A1"] = "Distributor x segment breakdown — BASE case, AUD bn (edit the mix % block; everything below recalculates)"
+    ws["A1"].font = Font(bold=True, size=12)
+
+    # ---- Block A: revenue + editable segment mix % -------------------------
+    ws["A3"] = "Segment mix (% of each distributor's revenue) — estimates, editable"
+    ws["A3"].font = SEC_FONT
+    hdr = 4
+    ws[f"A{hdr}"], ws[f"B{hdr}"] = "Distributor", "Revenue AUD bn"
+    for i, c in enumerate(ch_cols):
+        ws[f"{c}{hdr}"] = short[i]
+    ws[f"{tot_col}{hdr}"] = "Mix total"
+    style_header(ws, hdr, ["A", "B"] + ch_cols + [tot_col])
+    mix_r0 = hdr + 1
+    mcd_row = demand_refs["mcd_row"]
+    for j, (name, (kind, code), mix, note) in enumerate(DISTRIBUTORS):
+        r = mix_r0 + j
+        ws[f"A{r}"] = name
+        if kind == "assumption":
+            ws[f"B{r}"] = f"={A(code, 'E')}"
+        elif kind == "bg_split":
+            ws[f"B{r}"] = f"={A('sup_buying_groups', 'E')}*{A(code, 'E')}"
+        else:
+            ws[f"B{r}"] = f"='Demand Build'!D{mcd_row}"
+        ws[f"B{r}"].number_format = NUM
+        for i, c in enumerate(ch_cols):
+            cell = ws[f"{c}{r}"]
+            cell.value = mix.get(i, 0.0)
+            cell.number_format = "0%"
+            cell.border = BORDER
+        ws[f"{tot_col}{r}"] = f"=SUM(C{r}:{ch_cols[-1]}{r})"
+        ws[f"{tot_col}{r}"].number_format = "0%"
+        ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+    mix_last = mix_r0 + len(DISTRIBUTORS) - 1
+
+    # ---- Block B: implied AUD bn by segment --------------------------------
+    b_hdr = mix_last + 2
+    ws[f"A{b_hdr - 1}"] = "Implied distributor revenue by segment (AUD bn) and market share"
+    ws[f"A{b_hdr - 1}"].font = SEC_FONT
+    ws[f"A{b_hdr}"] = "Distributor"
+    for i, c in enumerate(ch_cols):
+        ws[f"{c}{b_hdr}"] = short[i]
+    ws[f"{tot_col}{b_hdr}"] = "Total"
+    ws[f"{shr_col}{b_hdr}"] = "Share"
+    style_header(ws, b_hdr, ["A"] + ch_cols + [tot_col, shr_col])
+    val_r0 = b_hdr + 1
+    d_total_ref = f"'Demand Build'!D{demand_refs['total_incl_row']}"
+    for j, (name, _, _, note) in enumerate(DISTRIBUTORS):
+        r, mr = val_r0 + j, mix_r0 + j
+        ws[f"A{r}"] = name
+        for c in ch_cols:
+            cell = ws[f"{c}{r}"]
+            cell.value = f"=B{mr}*{c}{mr}"
+            cell.number_format = NUM
+            cell.border = BORDER
+        ws[f"{tot_col}{r}"] = f"=SUM(C{r}:{ch_cols[-1]}{r})"
+        ws[f"{tot_col}{r}"].number_format = NUM
+        ws[f"{tot_col}{r}"].font = TOT_FONT
+        ws[f"{shr_col}{r}"] = f"={tot_col}{r}/{d_total_ref}"
+        ws[f"{shr_col}{r}"].number_format = PCT
+        ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+    val_last = val_r0 + len(DISTRIBUTORS) - 1
+
+    # residual: all other distributors, per channel
+    r = val_last + 1
+    ws[f"A{r}"] = "All other distributors (fresh specialists, ethnic/independent wholesalers, other QSR logistics, convenience wholesale)"
+    for i, c in enumerate(ch_cols):
+        cell = ws[f"{c}{r}"]
+        cell.value = f"='Demand Build'!D{2 + i}-SUM({c}{val_r0}:{c}{val_last})"
+        cell.number_format = NUM
+        cell.border = BORDER
+    ws[f"{tot_col}{r}"] = f"=SUM(C{r}:{ch_cols[-1]}{r})"
+    ws[f"{tot_col}{r}"].number_format = NUM
+    ws[f"{shr_col}{r}"] = f"={tot_col}{r}/{d_total_ref}"
+    ws[f"{shr_col}{r}"].number_format = PCT
+    ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+
+    r += 1
+    ws[f"A{r}"] = "TOTAL MARKET (demand-side build, base)"
+    for i, c in enumerate(ch_cols):
+        cell = ws[f"{c}{r}"]
+        cell.value = f"='Demand Build'!D{2 + i}"
+        cell.number_format = NUM
+        cell.fill = TOT_FILL
+        cell.font = TOT_FONT
+    ws[f"{tot_col}{r}"] = f"=SUM(C{r}:{ch_cols[-1]}{r})"
+    ws[f"{tot_col}{r}"].number_format = NUM
+    ws[f"{tot_col}{r}"].fill = TOT_FILL
+    ws[f"{tot_col}{r}"].font = TOT_FONT
+    ws[f"{shr_col}{r}"] = f"={tot_col}{r}/{d_total_ref}"
+    ws[f"{shr_col}{r}"].number_format = PCT
+    ws[f"A{r}"].font = TOT_FONT
+    ws[f"A{r}"].fill = TOT_FILL
+
+    # notes per distributor
+    r += 2
+    ws[f"A{r}"] = "Mix rationale (estimates — no distributor publishes segment revenue):"
+    ws[f"A{r}"].font = SEC_FONT
+    for name, _, _, note in DISTRIBUTORS:
+        r += 1
+        ws[f"A{r}"] = f"{name}: {note}"
+        ws[f"A{r}"].alignment = Alignment(wrap_text=False)
+    r += 2
+    ws[f"A{r}"] = ("Shares are of the demand-side base build (incl. McDonald's). Buying groups (Countrywide, NAFDA, The Distributors) are networks of "
+                   "independent distributors, not single companies — counted here as one entity each; their split of the combined IFDA figure is an assumption.")
+
+
 def write_sensitivity(wb):
     """One-way sensitivity: swing each assumption low/high, others at base.
     Static values (computed in Python), on the base-case incl-McD demand build."""
@@ -533,8 +723,10 @@ class FormulaEvaluator:
         f = re.sub(r"(\w+)!\$?([A-Z])\$?(\d+)(?!\d)", xref, f)
 
         def rng(mm):
-            fn, c1, r1, r2 = mm.group(1), mm.group(2), int(mm.group(3)), int(mm.group(5))
-            out = [self.cellval(sheet, f"{c1}{rr}") for rr in range(r1, r2 + 1)]
+            fn, c1, r1, c2, r2 = mm.group(1), mm.group(2), int(mm.group(3)), mm.group(4), int(mm.group(5))
+            out = [self.cellval(sheet, f"{get_column_letter(cc)}{rr}")
+                   for cc in range(ord(c1) - 64, ord(c2) - 64 + 1)
+                   for rr in range(r1, r2 + 1)]
             return repr(sum(out) if fn == "SUM" else sum(out) / len(out))
 
         f = re.sub(r"(SUM|AVERAGE)\(([A-Z])(\d+):([A-Z])(\d+)\)", rng, f)
@@ -608,7 +800,19 @@ def self_check(path: Path) -> None:
         sheet, addr = ref.split("!")
         got = wb[sheet][addr].value
         assert got is not None and abs(got - expect) < 1e-6, f"{ref}: {got} != {expect}"
-    print(f"Self-check OK: cached values present and match model (e.g. Summary!C6 = {wb['Summary']['C6'].value:.2f})")
+    # Market Shares sheet: residual row non-negative, grand total ties to demand build
+    rows, residual, _ = market_share_matrix("base")
+    assert min(residual) > -1e-9, f"negative residual (named distributors exceed a channel): {residual}"
+    ms = wb["Market Shares"]
+    val_r0 = 4 + len(DISTRIBUTORS) + 3          # first value row in block B
+    res_row = val_r0 + len(DISTRIBUTORS)
+    tot_row = res_row + 1
+    for i in range(len(CHANNELS)):
+        col = get_column_letter(3 + i)
+        assert abs(ms[f"{col}{res_row}"].value - residual[i]) < 1e-6, f"residual {col}"
+    grand = ms[f"{get_column_letter(3 + len(CHANNELS))}{tot_row}"].value
+    assert abs(grand - demand_total("base", True)) < 1e-6, "market-shares grand total != demand total"
+    print(f"Self-check OK: cached values present and match model (e.g. Summary!C6 = {wb['Summary']['C6'].value:.2f}; market-share matrix ties out)")
 
 
 def build_workbook() -> None:
@@ -618,6 +822,7 @@ def build_workbook() -> None:
     d = write_demand(wb)
     s = write_supply(wb, d)
     write_summary(wb, d, s)
+    write_market_shares(wb, d)
     write_sensitivity(wb)
     wb.calculation.fullCalcOnLoad = True  # Excel recalcs on open after edits
     OUT_DIR.mkdir(exist_ok=True)
@@ -645,6 +850,13 @@ def print_summary() -> None:
     print("\nChannel detail (base case, incl. McDonald's):")
     for (label, _, _, _), v in zip(CHANNELS, demand_channels("base")):
         print(f"  {label[:70]:72s}{v:6.2f}")
+    print("\nEstimated market shares (base case, of demand-side build incl. McDonald's):")
+    rows, residual, _ = market_share_matrix("base")
+    total = demand_total("base", True)
+    for name, vals in sorted(rows, key=lambda r: -sum(r[1])):
+        rev = sum(vals)
+        print(f"  {name:52s}{rev:6.2f} bn  {rev/total:6.1%}")
+    print(f"  {'All other distributors':52s}{sum(residual):6.2f} bn  {sum(residual)/total:6.1%}")
     print(f"\nWorkbook written to: {OUT_XLSX}")
 
 
