@@ -66,6 +66,7 @@ def model_numbers():
         "supply_incl": m.supply_total(BASE, True),
         "supply_excl": m.supply_total(BASE, False),
         "mcd": ch_vals[m.MCD_CHANNEL_IDX],
+        "addressable": m.addressable_total(BASE),
         "share_rows": rows,
         "share_residual": residual,
         "ch_totals": ch_totals,
@@ -363,12 +364,14 @@ def build_deck(n, charts):
               f"Range ${n['mid_excl_low']:.1f}–{n['mid_excl_high']:.1f}bn")
     stat_tile(s, xs[2], Inches(1.6), tw, f"${n['mcd']:.1f}bn", "McDonald's carve-out",
               "= Martin Brower throughput", accent=ORANGE)
-    stat_tile(s, xs[3], Inches(1.6), tw, "~34%", "Fragmented long tail",
-              "Fresh specialists & independents")
+    resid_pct = sum(n["share_residual"]) / n["demand_incl"]
+    stat_tile(s, xs[3], Inches(1.6), tw, f"~{resid_pct:.0%}", "Fragmented long tail",
+              "600+ specialty & regional providers")
     add_bullets(s, Inches(0.55), Inches(3.9), Inches(12.2), Inches(3.3), [
         "Scope: distribution of food & non-alcoholic beverages to cafés, restaurants, takeaway/QSR (incl. McDonald's), pubs, clubs, hotels, petrol & convenience, catering/stadiums, hospitals, aged care, prisons, defence, schools and government. Excludes alcohol and supermarket retail supply (Coles/Woolworths shelves).",
-        "Method: two independent builds — demand-side (channel spend × food COGS × % via distributors) and supply-side (distributor revenue roll-up) — reconcile within ~8%; the headline is their midpoint.",
-        f"Concentration: the top three (Bidfood ${sum(n['share_rows'][0][1]):.1f}bn, Countrywide network ${sum(n['share_rows'][1][1]):.1f}bn, PFD ${sum(n['share_rows'][2][1]):.1f}bn) hold ~41%; PFD's FY26 growth is QSR-led (Guzman y Gomez contract).",
+        "Method: two independent builds — demand-side (channel spend × food COGS × % via distributors) and supply-side (distributor revenue roll-up); the headline is their midpoint.",
+        f"PFD (${sum(n['share_rows'][2][1]):.1f}bn) is the largest single distributor, ahead of Bidfood (${sum(n['share_rows'][0][1]):.1f}bn AU-only, ex-NZ per Bidcorp investor day); the Countrywide network (${sum(n['share_rows'][1][1]):.1f}bn) is larger counted as a group. PFD's FY26 growth is QSR-led (Guzman y Gomez contract).",
+        f"External validation: PFD's competitive-landscape deck puts the addressable B2B food market at $33.7bn (F25) with PFD ~9%, Bidfood ~8%, Superior ~4% — this model's pre-distributor-share pool is ${n['addressable']:.0f}bn FY26 (+4% on F25) with matching implied shares.",
         "Excluding McDonald's removes a single dedicated channel (Martin Brower) — market structure and shares among open-market distributors are unchanged.",
     ], size=12.5)
 
@@ -430,11 +433,11 @@ def build_deck(n, charts):
                   "FY2026 base case · buying groups counted as one network each · no distributor publishes segment revenue")
     s.shapes.add_picture(str(charts["shares"]), Inches(0.45), Inches(1.5), height=Inches(5.2))
     add_bullets(s, Inches(8.55), Inches(1.7), Inches(4.3), Inches(5.2), [
-        "Counted as networks, the top five are Bidfood, Countrywide, PFD, NAFDA and Martin Brower.",
-        "As single companies the top five are Bidfood, PFD, Martin Brower, Superior — then a steep drop to ~$0.3–0.4bn specialists.",
-        "PFD at $3.4bn (owner intelligence): FY26 growth QSR-led via the Guzman y Gomez contract.",
-        "Superior (+14% Metcash FS&C) is the clearest share gainer.",
-        "A third of the market is a fragmented long tail — fresh produce, meat & seafood specialists and ethnic/independent wholesalers.",
+        "As single companies: PFD #1 ($3.4bn, 53 branches), Bidfood #2 ($2.9bn AU-only, 40+ branches), then Martin Brower and Superior ($1.45bn, 32 branches).",
+        "Counted as networks, Countrywide ($3.8bn across ~90 members) is the largest grouping.",
+        "PFD at $3.4bn (owner intelligence, corroborated by PFD's $3.2bn F25 deck figure): FY26 growth QSR-led via the Guzman y Gomez contract.",
+        "Bidfood runs margin-over-volume: 8.9% EBIT (F25) vs PFD 3.1% and Superior 2.7%.",
+        "~38% of the market is a fragmented long tail — 600+ specialty & regional providers (e.g. Moco ~$174m, Foodlink ~$270m, Galipo ~$260m).",
     ], size=11)
 
     # --- 7 segment stack -----------------------------------------------------------
@@ -473,7 +476,7 @@ def build_deck(n, charts):
     add_text(s, Inches(0.55), Inches(1.5), Inches(5.9), Inches(0.4), "Caveats", size=14, bold=True)
     add_bullets(s, Inches(0.55), Inches(1.95), Inches(5.9), Inches(4.8), [
         "FY26 ended 30 June 2026; full-year ABS and company accounts were not yet published — channel anchors are FY25 actuals rolled forward on partial-year growth data. Refresh when FY26 annuals publish (~Sep–Nov 2026).",
-        "Most distributor revenues are private-company estimates; PFD ($3.4bn) is owner-provided market intelligence.",
+        "Distributor revenues triangulate owner market intelligence with PFD's F25 competitive-landscape deck (PFD $3.2bn, Bidfood AU $2.7bn ex-NZ, Superior $1.3bn), rolled ~6% to FY26.",
         "Buying-group member turnover risks double counting with specialist estimates; an explicit overlap deduction is included.",
         "Segment mixes are estimates — no Australian distributor publishes revenue by customer segment.",
         "Bear/bull are coherent scenario bounds, not statistical confidence intervals.",
@@ -485,7 +488,8 @@ def build_deck(n, charts):
         "Metcash ASX announcements & FY26 results (Superior Food; FS&C +14% ex-tobacco)",
         "Bid Corp FY25 annual & HY Dec-25 interim reporting",
         "ACCC merger reviews (Woolworths/PFD 2021; Metcash/Superior 2024); IFDA ($5.5bn member turnover, 2020)",
-        "McDonald's SEC filings & Statista (AU store count); owner market intelligence (PFD/GYG)",
+        "PFD competitive-landscape deck 2026 ($33.7bn addressable market F25; player revenues, EBIT & branches; specialty tail)",
+        "McDonald's SEC filings & Statista (AU store count); owner market intelligence (PFD/GYG, Bidfood QSR exit)",
         "Full source links: README.md · model: build_model.py · workbook: AU_food_distribution_market_model.xlsx",
     ], size=11)
 

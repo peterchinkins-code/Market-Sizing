@@ -126,22 +126,22 @@ ASSUMPTIONS = [
     Assumption("dist_share_convenience", "% via distributors/wholesalers — petrol & convenience food/bev", "%", 0.78, 0.85, 0.92,
                "The Distributors, Metcash C&I/Campbells, PFD/Bidfood service this channel; some direct-store-delivery by manufacturers (drinks, bread, dairy)", "Distributor share of purchases"),
     # --- Supply side: distributor revenues (AUD bn, FY2026) ------------------
-    Assumption("sup_bidfood", "Bidfood Australia revenue", "AUD bn", 3.95, 4.15, 4.35,
-               "IBISWorld ~$3.9bn 2025; Bid Corp HY Dec-25: Australia 'highly satisfactory', three new metro sites (Sydney/Melbourne/Brisbane) — est. +5-6% FY26", "Supply side — distributor revenue"),
+    Assumption("sup_bidfood", "Bidfood Australia revenue (AU-only, ex-NZ)", "AUD bn", 2.7, 2.9, 3.1,
+               "PFD competitive-landscape deck (2026): Bidfood AU ~$2.7bn F25 calculated from Bidcorp 2025 investor day (Australasia less NZ); EBIT 8.9%, 40+ branches. Rolled ~6% to FY26. SUPERSEDES IBISWorld ~$3.9bn, which conflated Australasia (AU+NZ)", "Supply side — distributor revenue"),
     Assumption("sup_pfd", "PFD Food Services revenue (Woolworths-controlled since 2021, still foodservice-only)", "AUD bn", 3.3, 3.4, 3.5,
-               "~$3.4bn FY26 (user-provided market intelligence); growth driven by chain QSR, notably the Guzman y Gomez distribution contract; IBISWorld had ~$3.0bn 2025; ACCC (2021) put PFD at ~15% of wholesale food distribution", "Supply side — distributor revenue"),
-    Assumption("sup_superior", "Superior Food Group (Metcash) revenue", "AUD bn", 1.5, 1.6, 1.7,
-               "$1.3bn LTM Oct-2023 at acquisition; Metcash FY26 (yr to Apr-26): Foodservice & Convenience revenue +14.0% ex-tobacco with Superior integration a driver — clearly outgrowing the market", "Supply side — distributor revenue"),
+               "~$3.4bn FY26 (owner market intelligence; growth QSR-led via Guzman y Gomez contract). Corroborated by PFD competitive-landscape deck: $3.2bn foodservice revenue F25 (~9% share of $33.7bn addressable), EBIT 3.1%, 53 branches", "Supply side — distributor revenue"),
+    Assumption("sup_superior", "Superior Food Group (Metcash) revenue", "AUD bn", 1.35, 1.45, 1.55,
+               "PFD deck / Metcash H1 2025 investor day: $1.3bn foodservice revenue F25 (~4% share), EBIT 2.7%, 32 branches; Metcash FY26 FS&C +14% ex-tobacco includes convenience — Superior alone est. ~$1.45bn FY26", "Supply side — distributor revenue"),
     Assumption("sup_buying_groups", "Countrywide + NAFDA + The Distributors — member distributor combined sales", "AUD bn", 6.3, 7.0, 7.7,
                "IFDA: members of the three groups purchase & on-sell ~$5.5bn (2020), escalated ~4%/yr to FY26. Note: group entities themselves report only ~$0.3bn (Countrywide) as they book rebates/charges, not member turnover", "Supply side — distributor revenue"),
     Assumption("sup_other_qsr_logistics", "Other dedicated QSR contract distribution (KFC/Yum, Hungry Jack's, Subway et al. volume not via broadliners above)", "AUD bn", 0.95, 1.25, 1.55,
                "Estimate from other-QSR demand channel less share already inside PFD/Bidfood", "Supply side — distributor revenue"),
     Assumption("sup_conv_wholesale", "Convenience-channel wholesale not in buying groups (Metcash Campbells/C&I food-bev share etc.)", "AUD bn", 0.85, 1.05, 1.25,
                "Metcash Food ex-supermarkets convenience wholesale, food & non-alc share, est.; Metcash FS&C segment growing strongly", "Supply side — distributor revenue"),
-    Assumption("sup_fresh_specialists", "Non-aligned fresh specialists (produce, meat, seafood, dairy, bakery distributors)", "AUD bn", 3.1, 3.65, 4.35,
-               "Long tail: Simon George & Sons, produce co-ops, meat/seafood wholesalers supplying foodservice outside buying groups; grown with food inflation", "Supply side — distributor revenue"),
-    Assumption("sup_unaligned_independents", "Unaligned independent & ethnic foodservice wholesalers", "AUD bn", 1.25, 1.9, 2.5,
-               "Asian/Mediterranean restaurant supply chains largely outside IFDA groups; cash & carry hybrid operators", "Supply side — distributor revenue"),
+    Assumption("sup_fresh_specialists", "Non-aligned fresh specialists (produce, meat, seafood, dairy, bakery distributors)", "AUD bn", 3.4, 4.0, 4.7,
+               "PFD deck: 600+ specialised & regional providers hold ~75% of the segment; named specialty examples Moco ~$174m, Foodlink ~$270m, Galipo ~$260m, plus TasFoods, Global, Cadell, Red Funnel et al. — supports a larger tail than earlier estimate", "Supply side — distributor revenue"),
+    Assumption("sup_unaligned_independents", "Unaligned independent & ethnic foodservice wholesalers", "AUD bn", 1.9, 2.5, 3.1,
+               "Asian/Mediterranean restaurant supply chains largely outside IFDA groups; cash & carry hybrids — raised in line with PFD deck's 600+ provider count", "Supply side — distributor revenue"),
     Assumption("sup_overlap_adjustment", "Overlap adjustment (specialists that are also buying-group members, double-count risk)", "AUD bn", -0.8, -0.5, -0.3,
                "Some fresh specialists/independents are Countrywide or NAFDA members; negative = deduction", "Supply side — distributor revenue"),
     # --- Buying-group split (feeds Market Shares sheet only) ----------------
@@ -163,20 +163,19 @@ ASSUMPTION_ROW = {}  # code -> Assumptions sheet row (filled when writing)
 # its own workbook (suffix = variant name). The central model is untouched.
 # ---------------------------------------------------------------------------
 VARIANTS = {
-    "pfd-largest": {
-        "title": "PFD is the #1 foodservice distributor at $3.4bn",
+    "bidfood-ibisworld": {
+        "title": "Counter-case: Bidfood AU really is ~$4.15bn (IBISWorld basis)",
         "narrative": (
-            "For PFD ($3.4bn) to be the largest single foodservice distributor, Bidfood Australia must sit "
-            "below $3.4bn. The ~8% QSR exit (~$0.3bn) alone is not enough from a $4.15bn base. This variant "
-            "assumes BOTH: (1) the IBISWorld ~$3.9bn 2025 figure overstated Bidfood's AU foodservice "
-            "distribution revenue (e.g. it included New Zealand or non-distribution revenue — Bid Corp "
-            "reports Australasia, not Australia, and NZ is ~$0.7-0.8bn), and (2) the exited QSR book "
-            "offset underlying free-trade growth, leaving Bidfood AU at ~$3.2bn."
+            "The central model now uses Bidfood AU ~$2.9bn, from the PFD competitive-landscape deck's "
+            "$2.7bn F25 (Bidcorp 2025 investor day, Australasia less NZ). This counter-case tests the "
+            "prior view: if IBISWorld's ~$3.9bn 2025 figure for Bidfood Australia Limited was genuinely "
+            "AU-only foodservice revenue, Bidfood (~$4.15bn FY26) remains the #1 distributor ahead of "
+            "PFD, and the unattributed long tail shrinks accordingly."
         ),
         "overrides": {
-            "sup_bidfood": (3.0, 3.2, 3.4,
-                            "VARIANT: Bidfood AU foodservice-only, ex-NZ, after QSR exit — consistent with "
-                            "PFD ($3.4bn) ranking #1; central model uses IBISWorld-based $4.15bn"),
+            "sup_bidfood": (3.9, 4.15, 4.4,
+                            "VARIANT: IBISWorld-basis Bidfood AU ~$3.9bn 2025 rolled to FY26 — the "
+                            "pre-slide central estimate; central model now uses $2.9bn (PFD deck basis)"),
         },
     },
     "buying-groups-overstated": {
@@ -228,12 +227,12 @@ VARIANTS = {
             "conservative."
         ),
         "overrides": {
-            "sup_unaligned_independents": (2.2, 2.8, 3.4,
+            "sup_unaligned_independents": (2.7, 3.3, 3.9,
                                            "VARIANT: ethnic/independent wholesale channel materially larger; "
-                                           "central model uses $1.9bn base"),
-            "sup_fresh_specialists": (3.6, 4.2, 4.9,
+                                           "central model uses $2.5bn base"),
+            "sup_fresh_specialists": (4.4, 5.0, 5.7,
                                       "VARIANT: produce/meat/seafood specialist tail larger; "
-                                      "central model uses $3.65bn base"),
+                                      "central model uses $4.0bn base"),
         },
     },
 }
@@ -324,7 +323,7 @@ DISTRIBUTORS = [
     # (name, revenue kind, mix {channel_idx: share}, note)
     ("Bidfood Australia", ("assumption", "sup_bidfood"),
      {0: .33, 3: .11, 4: .06, 5: .08, 6: .16, 7: .24, 8: .02},
-     "Broadline leader; has EXITED chain QSR (per Bid Corp reporting — strategic focus on higher-margin free-trade/independent customers); strongest in institutional/government contracts (health, aged care, defence), pubs/clubs and independent restaurants"),
+     "Has EXITED chain QSR (per Bid Corp reporting — margin-over-volume strategy: 8.9% EBIT F25, the highest of the majors); strongest in institutional/government contracts (health, aged care, defence), pubs/clubs and independent restaurants; 40+ branches"),
     ("Countrywide member distributors", ("bg_split", "bg_split_countrywide"),
      {0: .35, 1: .10, 3: .10, 4: .05, 5: .04, 6: .12, 7: .19, 8: .05},
      "~90+ independent members; skew to independent cafés/restaurants, regional pubs/clubs and regional institutional"),
@@ -391,6 +390,21 @@ def demand_total(scenario: str, include_mcd: bool = True, overrides: dict | None
     if not include_mcd:
         vals[MCD_CHANNEL_IDX] = 0.0
     return sum(vals)
+
+
+# distributor-share assumption applied to each channel (None = closed channel, share 1.0)
+CHANNEL_DIST_SHARE = ["dist_share_full_service", "dist_share_qsr", None,
+                      "dist_share_pubs_clubs", "dist_share_pubs_clubs", "dist_share_hotels",
+                      "dist_share_catering", "dist_share_institutional", "dist_share_convenience"]
+
+
+def addressable_total(scenario: str) -> float:
+    """Total addressable B2B food & non-alc purchases pool — channel purchases
+    BEFORE applying '% via distributors'. Comparable to the ~$33.7bn (F25)
+    'addressable B2B food market' in PFD's competitive-landscape deck."""
+    g = getter(scenario)
+    vals = demand_channels(scenario)
+    return sum(v / (g(code) if code else 1.0) for v, code in zip(vals, CHANNEL_DIST_SHARE))
 
 
 def supply_total(scenario: str, include_mcd: bool = True, overrides: dict | None = None) -> float:
@@ -607,10 +621,24 @@ def write_summary(wb, d, s):
         ("Supply-side build — excl. McDonald's", "='Supply Build'!{c}%d" % s["total_excl_row"], "BCD"),
         ("MARKET SIZE (midpoint of builds) — EXCLUDING McDonald's", None, None),
         ("Memo: McDonald's carve-out (Martin Brower throughput)", "='Demand Build'!{c}%d" % d["mcd_row"], "CDE"),
+        ("Memo: addressable B2B food purchases pool, before % via distributors (PFD deck basis: $33.7bn F25)", "ADDRESSABLE", "CDE"),
     ]
     r = 4
     for label, template, srccols in rows:
         ws[f"A{r}"] = label
+        if template == "ADDRESSABLE":
+            for col, dcol, acol in zip("BCD", "CDE", "DEF"):
+                terms = []
+                for i, code in enumerate(CHANNEL_DIST_SHARE):
+                    cell = f"'Demand Build'!{dcol}{2 + i}"
+                    terms.append(f"{cell}/{A(code, acol)}" if code else cell)
+                c = ws[f"{col}{r}"]
+                c.value = "=" + "+".join(terms)
+                c.number_format = NUM
+                c.border = BORDER
+            ws[f"A{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+            r += 1
+            continue
         if template is None:  # midpoint = average of the two rows above
             for col in "BCD":
                 c = ws[f"{col}{r}"]
@@ -894,6 +922,7 @@ def self_check(path: Path) -> None:
         ("Summary!C6", (demand_total("base", True) + supply_total("base", True)) / 2),
         ("Summary!C9", (demand_total("base", False) + supply_total("base", False)) / 2),
         ("Summary!C10", demand_channels("base")[MCD_CHANNEL_IDX]),
+        ("Summary!C11", addressable_total("base")),
         ("Demand Build!D11", demand_total("base", True)),
         ("Supply Build!C12", supply_total("base", True)),
     ]
@@ -948,6 +977,8 @@ def print_summary() -> None:
         print(f"{'MARKET SIZE (midpoint)':52s}" + "".join(f"{v:7.1f}" for v in mids))
     mcd = [demand_channels(s)[MCD_CHANNEL_IDX] for s in SCENARIOS]
     print(f"\n{'Memo: McDonald''s carve-out (Martin Brower)':52s}" + "".join(f"{v:7.1f}" for v in mcd))
+    addr = [addressable_total(s) for s in SCENARIOS]
+    print(f"{'Memo: addressable B2B pool (pre-distributor-share)':52s}" + "".join(f"{v:7.1f}" for v in addr))
     print("\nChannel detail (base case, incl. McDonald's):")
     for (label, _, _, _), v in zip(CHANNELS, demand_channels("base")):
         print(f"  {label[:70]:72s}{v:6.2f}")

@@ -41,6 +41,7 @@ def scenario_payload(scen):
         "midIncl": (m.demand_total(scen, True) + m.supply_total(scen, True)) / 2,
         "midExcl": (m.demand_total(scen, False) + m.supply_total(scen, False)) / 2,
         "mcd": m.demand_channels(scen)[m.MCD_CHANNEL_IDX],
+        "addressable": m.addressable_total(scen),
         "channels": m.demand_channels(scen),
         "shares": [{"name": n, "vals": v, "total": sum(v)} for n, v in rows],
         "residual": residual,
@@ -71,7 +72,7 @@ def build_payload():
     for vid, spec in m.VARIANTS.items():
         m.apply_variant(vid)
         versions.append(version_payload(
-            vid, vid.replace("-", " ").title().replace("Pfd", "PFD"),
+            vid, vid.replace("-", " ").title().replace("Pfd", "PFD").replace("Ibisworld", "IBISWorld"),
             spec["title"], spec["narrative"], list(spec["overrides"].keys())))
         restore(snap)
     ch_short = ["Restaurants & cafés", "Takeaway & QSR (ex-McD)", "McDonald's (Martin Brower)",
@@ -310,9 +311,11 @@ function renderTiles(sc){
     <div class="n">demand ${fmt1(sc.demandExcl)} · supply ${fmt1(sc.supplyExcl)}</div></div>
   <div class="tile mcd"><div class="v">${fmt1(sc.mcd)}</div><div class="l">McDonald's carve-out</div>
     <div class="n">= Martin Brower throughput</div></div>
+  <div class="tile"><div class="v">${fmt1(sc.addressable)}</div><div class="l">Addressable B2B pool</div>
+    <div class="n">pre-distributor-share · PFD deck: $33.7bn F25</div></div>
   <div class="tile"><div class="v">${pct(sc.residual.reduce((a,b)=>a+b,0), sc.demandIncl)}</div>
     <div class="l">Unattributed long tail</div>
-    <div class="n">fresh specialists &amp; independents</div></div>`;
+    <div class="n">600+ specialty &amp; regional providers</div></div>`;
 }
 
 function renderChannels(sc){
